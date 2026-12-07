@@ -75,6 +75,8 @@
   .badge.past { background: var(--brand); border-color: var(--brand); color: #fff; }
   @media (prefers-color-scheme: dark) { .badge.past { color: #10131a; } }
   .expl .hint { margin-top: 6px; color: var(--sub); }
+  .qimg { display: block; width: 100%; max-width: 620px; height: auto; margin: 4px 0 12px; background: #fff;
+    border: 1px solid var(--line); border-radius: 8px; }
   .note { margin-top: 28px; font-size: 13px; color: var(--sub); }
   .tab .score.fail { color: var(--bad); }
   .verdictbox { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 12px 16px;
@@ -232,6 +234,7 @@
 <script src="past-23.js"></script>
 <script src="past-24.js"></script>
 <script src="past-key.js"></script>
+<script src="past-expl.js"></script>
 <script>
 (function () {
   "use strict";
@@ -317,6 +320,7 @@
   }
   // ---------- 기출문제 ----------
   var PAST = window.PAST || [], PKEY = window.PAST_KEY || {}, PMULTI = window.PAST_KEY_MULTI || {};
+  var PEXPL = window.PAST_EXPL || {};  // 기출 해설(공식 해설이 아니라 AI가 작성한 참고용)
   var PAST_PER_DAY = 7;                // 하루 10문제 중 기출 문항 수
   var pastCache = {}, permCache = {};
   function pastPool(sid) {             // 정답이 등록된 기출만 출제한다
@@ -330,9 +334,11 @@
         var ans = [];
         for (var i = 0; i < a.length; i++) { var d = a.charCodeAt(i) - 49; if (d >= 0 && d < 5 && ans.indexOf(d) < 0) ans.push(d); }
         if (!ans.length) return;
+        var xp = PEXPL[ex.exam + "-" + it.p + "-" + it.n];
         out.push({
+          aiExpl: !!xp, img: it.img || null,
           past: true, topic: ex.year + "년 제" + ex.exam + "회 " + it.p + "교시 " + it.n + "번",
-          stem: it.q, box: it.b, options: it.o, answers: ans, expl: []
+          stem: it.q, box: it.b, options: it.o, answers: ans, expl: xp ? [xp] : []
         });
       });
     });
@@ -552,11 +558,19 @@
     top.appendChild(el("span", null, q.subject + " · " + q.topic));
     card.appendChild(top);
     card.appendChild(el("p", "stem", (i + 1) + ". " + q.stem));
-    if (q.box) {
+    function addBox() {
+      if (!q.box) return;
       var bx = el("div", "box");
       q.box.forEach(function (line) { bx.appendChild(el("div", null, line)); });
-      card.appendChild(bx);
+      card.insertBefore(bx, card.querySelector(".opt"));
     }
+    if (q.img) {                                  // 그림·표는 원본 문제지를 캡처한 이미지로 보여 준다
+      var im = el("img", "qimg");
+      im.alt = (q.box || []).join(" / ");
+      im.onerror = function () { im.remove(); addBox(); };   // 이미지를 못 불러오면 글로 대신한다
+      im.src = q.img;
+      card.appendChild(im);
+    } else addBox();
     q.options.forEach(function (o, j) {
       var b = el("button", "opt");
       b.appendChild(el("span", "n", NUM[j]));
@@ -579,6 +593,7 @@
         var ul = el("ul");
         q.expl.forEach(function (t) { ul.appendChild(el("li", null, t)); });
         ex.appendChild(ul);
+        if (q.aiExpl) ex.appendChild(el("div", "hint", "정답은 공식 최종정답입니다. 해설은 공식 해설이 아니라 AI가 작성한 참고용이며, 법령 문제는 시행 당시 기준입니다."));
       } else if (q.past) {
         ex.appendChild(el("div", "hint", "기출문제는 공식 정답만 표시되며 해설은 제공되지 않습니다."));
       }
