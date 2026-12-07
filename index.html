@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사회복지사 1급 · 하루 10문제</title>
+<title>사회복지사 1급 · 하루 30문제</title>
 <style>
   :root {
     --bg: #f5f6f8; --card: #ffffff; --ink: #1c2330; --sub: #5d6778; --line: #dfe3ea;
@@ -89,7 +89,7 @@
 </head>
 <body>
 <form id="gate" autocomplete="off">
-  <h1>사회복지사 1급 · 하루 10문제</h1>
+  <h1>사회복지사 1급 · 하루 30문제</h1>
   <p>비밀번호를 입력하면 문제를 볼 수 있습니다.</p>
   <input type="password" id="gatePw" placeholder="비밀번호" aria-label="비밀번호">
   <button class="primary" type="submit">들어가기</button>
@@ -156,8 +156,8 @@
 </script>
 <div class="wrap">
   <header>
-    <h1>사회복지사 1급 · 하루 10문제</h1>
-    <p>날짜마다 과목별 10문제가 새로 출제됩니다. 한 문제씩 풀고 바로 정답을 확인하세요.</p>
+    <h1>사회복지사 1급 · 하루 30문제</h1>
+    <p>날마다 1·2·3교시 10문제씩, 모두 30문제가 새로 출제됩니다. 한 문제씩 풀고 바로 정답을 확인하세요.</p>
   </header>
 
   <div class="bar">
@@ -173,7 +173,7 @@
   <div class="setinfo">
     <h2 id="subjTitle"></h2>
     <span id="setLabel"></span>
-    <div class="right"><button id="newSet">같은 과목 새 문제 받기</button></div>
+    <div class="right"><button id="newSet">같은 교시 새 문제 받기</button></div>
   </div>
 
   <div class="qnav" id="qnav"></div>
@@ -312,11 +312,12 @@
     });
     return (pastCache[sid] = out);
   }
-  function pickPast(subj, date, setNo) {  // 모든 기출이 한 번씩 나온 뒤에 다시 섞여 반복된다
+  var STRIDE = 4;                      // 과목별로 하루에 넘어가는 기출 문항 수(한 번에 뽑는 최대 수)
+  function pickPast(subj, date, setNo, count) {  // 모든 기출이 한 번씩 나온 뒤에 다시 섞여 반복된다
     var pool = pastPool(subj.id), N = pool.length, out = [];
     if (!N) return out;
     var p = date.split("-"), day = Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5);
-    var start = day * PAST_PER_DAY + (setNo - 1) * PAST_PER_DAY * 13, want = Math.min(PAST_PER_DAY, N);
+    var start = day * STRIDE + (setNo - 1) * STRIDE * 13, want = Math.min(count, N);
     for (var j = 0; out.length < want && j < want * 3; j++) {
       var pos = start + j, cyc = Math.floor(pos / N), ck = subj.id + "|" + cyc;
       var perm = permCache[ck] || (permCache[ck] = shuffle(pool, rng(hash("past|" + ck))));
@@ -326,10 +327,18 @@
     return out;
   }
 
-  function generate(subj, date, setNo) {
-    var r = rng(hash(date + "|" + subj.id + "|" + setNo));
-    var past = pickPast(subj, date, setNo);
-    var plan = shuffle(["R", "R", "R", "W", "W", "W", "C", "C", "D", "D"], r).slice(0, PER_DAY - past.length);
+  // 교시별 묶음: 1교시(2과목), 2교시(3과목), 3교시(3과목). 교시마다 하루 10문제.
+  var GROUP_NAMES = { "1교시": "사회복지기초", "2교시": "사회복지실천", "3교시": "사회복지정책과 제도" };
+  var GROUPS = [];
+  BANK.forEach(function (s) {
+    var g = GROUPS.filter(function (x) { return x.period === s.period; })[0];
+    if (!g) { g = { id: "p" + (GROUPS.length + 1), period: s.period, name: GROUP_NAMES[s.period] || s.period, subjects: [] }; GROUPS.push(g); }
+    g.subjects.push(s);
+  });
+
+  function generateSubject(subj, date, setNo, count, r) {
+    var past = pickPast(subj, date, setNo, Math.min(STRIDE, Math.round(count * 0.7)));
+    var plan = shuffle(["R", "R", "R", "W", "W", "W", "C", "C", "D", "D"], r).slice(0, count - past.length);
     var topics = shuffle(subj.topics, r), groups = shuffle(subj.groups, r), ti = 0, gi = 0;
     var made = plan.map(function (type) {
       var q;
@@ -341,7 +350,22 @@
       q.answers = [q.answer];
       return q;
     });
-    return shuffle(past.concat(made), r);
+    return past.concat(made).map(function (q) {
+      var c = {}; for (var k in q) c[k] = q[k];
+      c.subject = subj.name;
+      return c;
+    });
+  }
+  function generate(grp, date, setNo) {
+    var r = rng(hash(date + "|" + grp.id + "|" + setNo));
+    var n = grp.subjects.length, base = Math.floor(PER_DAY / n), extra = PER_DAY - base * n;
+    var p = date.split("-"), day = Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5);
+    var out = [];
+    grp.subjects.forEach(function (s, i) {    // 남는 문항은 날마다 다른 과목에 돌아간다
+      var bonus = ((i - day - (setNo - 1)) % n + n) % n < extra ? 1 : 0;
+      out = out.concat(generateSubject(s, date, setNo, base + bonus, r));
+    });
+    return out;                               // 과목 순서대로 낸다
   }
   function isRight(q, a) { return a != null && q.answers.indexOf(a) >= 0; }
   function answerText(q) { return q.answers.length === 5 ? "모두 정답" : q.answers.map(function (i) { return NUM[i]; }).join(", "); }
@@ -379,7 +403,7 @@
   function renderTabs() {
     var box = $("tabs"); box.innerHTML = "";
     var done = 0, right = 0, total = 0;
-    BANK.forEach(function (s, i) {
+    GROUPS.forEach(function (s, i) {
       var b = el("button", "tab" + (i === state.si ? " on" : ""));
       var sv = load(s);
       if (sv.g) {
@@ -390,16 +414,17 @@
       }
       b.appendChild(el("small", null, s.period));
       b.appendChild(el("b", null, s.name));
+      b.appendChild(el("small", null, s.subjects.map(function (x) { return x.name; }).join(" · ")));
       b.onclick = function () { state.si = i; state.qi = -1; render(); window.scrollTo(0, 0); };
       box.appendChild(b);
     });
-    $("summary").textContent = "다 푼 과목 " + done + "/" + BANK.length + (total ? " · 정답 " + right + "/" + total : "");
+    $("summary").textContent = "다 푼 교시 " + done + "/" + GROUPS.length + (total ? " · 정답 " + right + "/" + total : "");
   }
 
   function render() {
     $("date").value = state.date;
     renderTabs();
-    var subj = BANK[state.si], sv = load(subj), no = setNo(subj);
+    var subj = GROUPS[state.si], sv = load(subj), no = setNo(subj);
     var qs = generate(subj, state.date, no), n = qs.length;
     if (state.qi < 0 || state.qi >= n) {          // 과목·날짜를 바꾸면 아직 확인하지 않은 첫 문제로
       state.qi = 0;
@@ -407,7 +432,7 @@
     }
     var i = state.qi, q = qs[i], done = checked(sv, i);
     var pastCount = qs.filter(function (x) { return x.past; }).length;
-    $("subjTitle").textContent = subj.name;
+    $("subjTitle").textContent = subj.period + " · " + subj.name;
     $("setLabel").textContent = state.date + " · " + no + "번째 세트 · 기출 " + pastCount + "문제";
 
     // 문제 번호 줄
@@ -427,7 +452,7 @@
     var card = el("div", "q");
     var top = el("div", "topic");
     top.appendChild(el("span", "badge" + (q.past ? " past" : ""), q.past ? "기출" : "예상문제"));
-    top.appendChild(el("span", null, q.topic));
+    top.appendChild(el("span", null, q.subject + " · " + q.topic));
     card.appendChild(top);
     card.appendChild(el("p", "stem", (i + 1) + ". " + q.stem));
     if (q.box) {
