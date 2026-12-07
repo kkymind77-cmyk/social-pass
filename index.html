@@ -62,9 +62,84 @@
   .foot { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
   .result { font-weight: 700; font-size: 17px; }
   .note { margin-top: 28px; font-size: 13px; color: var(--sub); }
+  #gate { display: none; max-width: 360px; margin: 18vh auto 0; padding: 0 16px; text-align: center; }
+  #gate h1 { font-size: 20px; margin: 0 0 6px; }
+  #gate p { margin: 0 0 16px; color: var(--sub); font-size: 14px; }
+  #gate input { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--card); color: var(--ink); margin-bottom: 8px; }
+  #gate button { width: 100%; padding: 10px 12px; }
+  #gate .err { min-height: 22px; margin-top: 8px; color: var(--bad); font-size: 14px; }
+  html.locked .wrap { display: none; }
+  html.locked #gate { display: block; }
 </style>
 </head>
 <body>
+<form id="gate" autocomplete="off">
+  <h1>사회복지사 1급 · 하루 10문제</h1>
+  <p>비밀번호를 입력하면 문제를 볼 수 있습니다.</p>
+  <input type="password" id="gatePw" placeholder="비밀번호" aria-label="비밀번호">
+  <button class="primary" type="submit">들어가기</button>
+  <div class="err" id="gateErr" role="alert"></div>
+</form>
+<script src="auth.js"></script>
+<script>
+// 비밀번호 확인: auth.js 에 해시가 있을 때만 잠근다. 통과하면 이 기기에 기억한다.
+(function () {
+  var A = window.SP_AUTH;
+  if (!A || !A.hash) return;
+  function sha256(str) {
+    var K = [], H = [], i, j, n = 2, c = 0;
+    function frac(x) { return ((x - Math.floor(x)) * 4294967296) | 0; }
+    while (c < 64) {
+      var prime = true;
+      for (i = 2; i * i <= n; i++) if (n % i === 0) { prime = false; break; }
+      if (prime) { if (c < 8) H[c] = frac(Math.pow(n, 1 / 2)); K[c++] = frac(Math.pow(n, 1 / 3)); }
+      n++;
+    }
+    var s = unescape(encodeURIComponent(str)), len = s.length, w = [];
+    for (i = 0; i < len; i++) w[i >> 2] |= s.charCodeAt(i) << (24 - (i % 4) * 8);
+    w[len >> 2] |= 0x80 << (24 - (len % 4) * 8);
+    var total = (((len + 8) >> 6) + 1) * 16;
+    for (i = 0; i < total; i++) w[i] = w[i] | 0;
+    w[total - 1] = len * 8;
+    function rr(x, k) { return (x >>> k) | (x << (32 - k)); }
+    for (i = 0; i < total; i += 16) {
+      var m = w.slice(i, i + 16), a = H[0], b = H[1], cc = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (j = 0; j < 64; j++) {
+        if (j >= 16) {
+          var x = m[j - 15], y = m[j - 2];
+          m[j] = (m[j - 16] + (rr(x, 7) ^ rr(x, 18) ^ (x >>> 3)) + m[j - 7] + (rr(y, 17) ^ rr(y, 19) ^ (y >>> 10))) | 0;
+        }
+        var t1 = (h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[j] + m[j]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & b) ^ (a & cc) ^ (b & cc))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = cc; cc = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + cc) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = "";
+    for (i = 0; i < 8; i++) out += ("00000000" + (H[i] >>> 0).toString(16)).slice(-8);
+    return out;
+  }
+  window.SP_SHA256 = sha256;
+  var saved = null;
+  try { saved = localStorage.getItem("sp-auth"); } catch (e) {}
+  if (saved === A.hash) return;
+  document.documentElement.className += " locked";
+  var gate = document.getElementById("gate"), pw = document.getElementById("gatePw");
+  gate.onsubmit = function (ev) {
+    ev.preventDefault();
+    if (sha256((A.salt || "") + pw.value) === A.hash) {
+      try { localStorage.setItem("sp-auth", A.hash); } catch (e) {}
+      document.documentElement.className = document.documentElement.className.replace(" locked", "");
+    } else {
+      document.getElementById("gateErr").textContent = "비밀번호가 맞지 않습니다.";
+      pw.value = ""; pw.focus();
+    }
+  };
+  pw.focus();
+})();
+</script>
 <div class="wrap">
   <header>
     <h1>사회복지사 1급 · 하루 10문제</h1>
