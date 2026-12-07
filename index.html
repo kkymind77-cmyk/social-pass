@@ -59,8 +59,22 @@
   .expl .verdict { font-weight: 700; }
   .expl .verdict.ok { color: var(--ok); } .expl .verdict.no { color: var(--bad); }
   .expl ul { margin: 6px 0 0; padding-left: 18px; }
-  .foot { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
-  .result { font-weight: 700; font-size: 17px; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+  .foot .right { margin-left: auto; }
+  .foot button:disabled { opacity: .5; cursor: default; }
+  .pos { color: var(--sub); font-size: 14px; min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+  .result { font-weight: 700; font-size: 15px; }
+  .qnav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip { min-width: 36px; padding: 6px 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .chip.sel { background: var(--brand-soft); }
+  .chip.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+  .chip.no { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+  .chip.on { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
+  .badge { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-weight: 700;
+    border: 1px solid var(--line); color: var(--sub); }
+  .badge.past { background: var(--brand); border-color: var(--brand); color: #fff; }
+  @media (prefers-color-scheme: dark) { .badge.past { color: #10131a; } }
+  .expl .hint { margin-top: 6px; color: var(--sub); }
   .note { margin-top: 28px; font-size: 13px; color: var(--sub); }
   #gate { display: none; max-width: 360px; margin: 18vh auto 0; padding: 0 16px; text-align: center; }
   #gate h1 { font-size: 20px; margin: 0 0 6px; }
@@ -143,7 +157,7 @@
 <div class="wrap">
   <header>
     <h1>사회복지사 1급 · 하루 10문제</h1>
-    <p>날짜마다 과목별 10문제가 자동으로 새로 출제됩니다. (8과목 × 10문제)</p>
+    <p>날짜마다 과목별 10문제가 새로 출제됩니다. 한 문제씩 풀고 바로 정답을 확인하세요.</p>
   </header>
 
   <div class="bar">
@@ -162,16 +176,22 @@
     <div class="right"><button id="newSet">같은 과목 새 문제 받기</button></div>
   </div>
 
+  <div class="qnav" id="qnav"></div>
+
   <div id="list"></div>
 
   <div class="foot">
-    <button class="primary" id="grade">채점하기</button>
-    <button id="retry">다시 풀기</button>
+    <button id="back">이전</button>
+    <span class="pos" id="pos"></span>
+    <button class="primary" id="grade">정답 확인</button>
+    <button id="skip">건너뛰기</button>
     <span class="result" id="result"></span>
+    <button id="retry" class="right">다시 풀기</button>
   </div>
 
   <p class="note">
-    문제는 2026년 제24회 사회복지사 1급 시험의 출제 영역과 유형을 바탕으로 만든 문제은행에서 날짜를 기준으로 자동 조합됩니다.
+    ‘기출’ 표시 문제는 제19~24회(2021~2026년) 사회복지사 1급 시험 문제이고, ‘예상문제’는 출제 영역과 유형을 바탕으로 만든 문제은행에서 자동 조합된 문제입니다.
+    기출문제는 시행 당시 법령·제도를 기준으로 하므로 현재와 다를 수 있습니다.
     법령·제도 관련 내용은 개정될 수 있으니 시험 전 최신 법령을 꼭 확인하세요.
   </p>
 </div>
@@ -179,6 +199,13 @@
 <script src="questions-1.js"></script>
 <script src="questions-2.js"></script>
 <script src="questions-3.js"></script>
+<script src="past-19.js"></script>
+<script src="past-20.js"></script>
+<script src="past-21.js"></script>
+<script src="past-22.js"></script>
+<script src="past-23.js"></script>
+<script src="past-24.js"></script>
+<script src="past-key.js"></script>
 <script>
 (function () {
   "use strict";
@@ -262,16 +289,62 @@
       expl: opts.map(function (o, i) { return i === ans ? null : NUM[i] + " " + o[0] + ": " + o[1]; }).filter(Boolean)
     };
   }
+  // ---------- 기출문제 ----------
+  var PAST = window.PAST || [], PKEY = window.PAST_KEY || {}, PMULTI = window.PAST_KEY_MULTI || {};
+  var PAST_PER_DAY = 7;                // 하루 10문제 중 기출 문항 수
+  var pastCache = {}, permCache = {};
+  function pastPool(sid) {             // 정답이 등록된 기출만 출제한다
+    if (pastCache[sid]) return pastCache[sid];
+    var out = [];
+    PAST.forEach(function (ex) {
+      var k = PKEY[ex.exam];
+      ex.items.forEach(function (it) {
+        if (it.s !== sid) return;
+        var a = PMULTI[ex.exam + "-" + it.p + "-" + it.n] || (k && k[it.p - 1] ? k[it.p - 1].charAt(it.n - 1) : "");
+        var ans = [];
+        for (var i = 0; i < a.length; i++) { var d = a.charCodeAt(i) - 49; if (d >= 0 && d < 5 && ans.indexOf(d) < 0) ans.push(d); }
+        if (!ans.length) return;
+        out.push({
+          past: true, topic: ex.year + "년 제" + ex.exam + "회 " + it.p + "교시 " + it.n + "번",
+          stem: it.q, box: it.b, options: it.o, answers: ans, expl: []
+        });
+      });
+    });
+    return (pastCache[sid] = out);
+  }
+  function pickPast(subj, date, setNo) {  // 모든 기출이 한 번씩 나온 뒤에 다시 섞여 반복된다
+    var pool = pastPool(subj.id), N = pool.length, out = [];
+    if (!N) return out;
+    var p = date.split("-"), day = Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5);
+    var start = day * PAST_PER_DAY + (setNo - 1) * PAST_PER_DAY * 13, want = Math.min(PAST_PER_DAY, N);
+    for (var j = 0; out.length < want && j < want * 3; j++) {
+      var pos = start + j, cyc = Math.floor(pos / N), ck = subj.id + "|" + cyc;
+      var perm = permCache[ck] || (permCache[ck] = shuffle(pool, rng(hash("past|" + ck))));
+      var q = perm[pos % N];
+      if (out.indexOf(q) < 0) out.push(q);
+    }
+    return out;
+  }
+
   function generate(subj, date, setNo) {
     var r = rng(hash(date + "|" + subj.id + "|" + setNo));
-    var plan = shuffle(["R", "R", "R", "W", "W", "W", "C", "C", "D", "D"], r).slice(0, PER_DAY);
+    var past = pickPast(subj, date, setNo);
+    var plan = shuffle(["R", "R", "R", "W", "W", "W", "C", "C", "D", "D"], r).slice(0, PER_DAY - past.length);
     var topics = shuffle(subj.topics, r), groups = shuffle(subj.groups, r), ti = 0, gi = 0;
-    return plan.map(function (type) {
-      if (type === "D") return makeConcept(groups[gi++ % groups.length], r);
-      var tp = topics[ti++ % topics.length];
-      return type === "R" ? makeRight(tp, r) : type === "W" ? makeWrong(tp, r) : makeCombo(tp, r);
+    var made = plan.map(function (type) {
+      var q;
+      if (type === "D") q = makeConcept(groups[gi++ % groups.length], r);
+      else {
+        var tp = topics[ti++ % topics.length];
+        q = type === "R" ? makeRight(tp, r) : type === "W" ? makeWrong(tp, r) : makeCombo(tp, r);
+      }
+      q.answers = [q.answer];
+      return q;
     });
+    return shuffle(past.concat(made), r);
   }
+  function isRight(q, a) { return a != null && q.answers.indexOf(a) >= 0; }
+  function answerText(q) { return q.answers.length === 5 ? "모두 정답" : q.answers.map(function (i) { return NUM[i]; }).join(", "); }
 
   // ---------- 저장 ----------
   var store = {
@@ -282,14 +355,26 @@
   function fmt(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function shift(s, days) { var p = s.split("-"); return fmt(new Date(+p[0], +p[1] - 1, +p[2] + days)); }
 
-  var state = { date: fmt(new Date()), si: 0 };
+  var state = { date: fmt(new Date()), si: 0, qi: 0 };
   function setNo(subj) { return store.get("sp-set:" + state.date + ":" + subj.id, 1); }
   function key(subj) { return "sp:" + state.date + ":" + subj.id + ":" + setNo(subj); }
-  function load(subj) { return store.get(key(subj), { a: [], g: false }); }
+  // a: 고른 답, c: 문제별 정답 확인 여부, g: 10문제를 모두 확인했는지
+  function load(subj) {
+    var sv = store.get(key(subj), { a: [], c: [], g: false });
+    if (!sv.a) sv.a = [];
+    if (!sv.c) sv.c = [];
+    return sv;
+  }
+  function checked(sv, i) { return !!(sv.g || sv.c[i]); }
 
   // ---------- 화면 ----------
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function toQuestion() {               // 문제 번호 줄이 화면 위로 오게 한다
+    var top = $("qnav").getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.4) window.scrollBy(0, top - 8);
+  }
 
   function renderTabs() {
     var box = $("tabs"); box.innerHTML = "";
@@ -299,90 +384,135 @@
       var sv = load(s);
       if (sv.g) {
         var qs = generate(s, state.date, setNo(s));
-        var c = qs.filter(function (q, j) { return sv.a[j] === q.answer; }).length;
+        var c = qs.filter(function (q, j) { return isRight(q, sv.a[j]); }).length;
         done++; right += c; total += qs.length;
         b.appendChild(el("span", "score", c + "/" + qs.length));
       }
       b.appendChild(el("small", null, s.period));
       b.appendChild(el("b", null, s.name));
-      b.onclick = function () { state.si = i; render(); window.scrollTo(0, 0); };
+      b.onclick = function () { state.si = i; state.qi = -1; render(); window.scrollTo(0, 0); };
       box.appendChild(b);
     });
-    $("summary").textContent = "채점한 과목 " + done + "/" + BANK.length + (total ? " · 정답 " + right + "/" + total : "");
+    $("summary").textContent = "다 푼 과목 " + done + "/" + BANK.length + (total ? " · 정답 " + right + "/" + total : "");
   }
 
   function render() {
     $("date").value = state.date;
     renderTabs();
     var subj = BANK[state.si], sv = load(subj), no = setNo(subj);
-    var qs = generate(subj, state.date, no);
+    var qs = generate(subj, state.date, no), n = qs.length;
+    if (state.qi < 0 || state.qi >= n) {          // 과목·날짜를 바꾸면 아직 확인하지 않은 첫 문제로
+      state.qi = 0;
+      for (var k = 0; k < n; k++) if (!checked(sv, k)) { state.qi = k; break; }
+    }
+    var i = state.qi, q = qs[i], done = checked(sv, i);
+    var pastCount = qs.filter(function (x) { return x.past; }).length;
     $("subjTitle").textContent = subj.name;
-    $("setLabel").textContent = state.date + " · " + no + "번째 세트";
-    var list = $("list"); list.innerHTML = "";
+    $("setLabel").textContent = state.date + " · " + no + "번째 세트 · 기출 " + pastCount + "문제";
 
-    qs.forEach(function (q, i) {
-      var card = el("div", "q");
-      card.appendChild(el("div", "topic", q.topic));
-      card.appendChild(el("p", "stem", (i + 1) + ". " + q.stem));
-      if (q.box) {
-        var bx = el("div", "box");
-        q.box.forEach(function (line) { bx.appendChild(el("div", null, line)); });
-        card.appendChild(bx);
+    // 문제 번호 줄
+    var nav = $("qnav"); nav.innerHTML = "";
+    qs.forEach(function (x, j) {
+      var cls = "chip" + (j === i ? " on" : "");
+      if (checked(sv, j)) cls += isRight(x, sv.a[j]) ? " ok" : " no";
+      else if (sv.a[j] != null) cls += " sel";
+      var b = el("button", cls, String(j + 1));
+      b.title = (j + 1) + "번 문제";
+      b.onclick = function () { state.qi = j; render(); };
+      nav.appendChild(b);
+    });
+
+    // 문제 한 개
+    var list = $("list"); list.innerHTML = "";
+    var card = el("div", "q");
+    var top = el("div", "topic");
+    top.appendChild(el("span", "badge" + (q.past ? " past" : ""), q.past ? "기출" : "예상문제"));
+    top.appendChild(el("span", null, q.topic));
+    card.appendChild(top);
+    card.appendChild(el("p", "stem", (i + 1) + ". " + q.stem));
+    if (q.box) {
+      var bx = el("div", "box");
+      q.box.forEach(function (line) { bx.appendChild(el("div", null, line)); });
+      card.appendChild(bx);
+    }
+    q.options.forEach(function (o, j) {
+      var b = el("button", "opt");
+      b.appendChild(el("span", "n", NUM[j]));
+      b.appendChild(el("span", null, o));
+      if (done) {
+        b.disabled = true;
+        if (q.answers.indexOf(j) >= 0) b.classList.add("right");
+        else if (sv.a[i] === j) b.classList.add("wrong");
+      } else {
+        if (sv.a[i] === j) b.classList.add("sel");
+        b.onclick = function () { sv.a[i] = j; store.set(key(subj), sv); render(); };
       }
-      q.options.forEach(function (o, j) {
-        var b = el("button", "opt");
-        b.appendChild(el("span", "n", NUM[j]));
-        b.appendChild(el("span", null, o));
-        if (sv.g) {
-          b.disabled = true;
-          if (j === q.answer) b.classList.add("right");
-          else if (sv.a[i] === j) b.classList.add("wrong");
-        } else {
-          if (sv.a[i] === j) b.classList.add("sel");
-          b.onclick = function () { sv.a[i] = j; store.set(key(subj), sv); render(); };
-        }
-        card.appendChild(b);
-      });
-      if (sv.g) {
-        var ex = el("div", "expl"), ok = sv.a[i] === q.answer;
-        ex.appendChild(el("span", "verdict " + (ok ? "ok" : "no"),
-          (ok ? "정답" : (sv.a[i] == null ? "미응답" : "오답")) + " · 정답 " + NUM[q.answer]));
+      card.appendChild(b);
+    });
+    if (done) {
+      var ex = el("div", "expl"), ok = isRight(q, sv.a[i]);
+      ex.appendChild(el("span", "verdict " + (ok ? "ok" : "no"),
+        (ok ? "정답" : (sv.a[i] == null ? "미응답" : "오답")) + " · 정답 " + answerText(q)));
+      if (q.expl.length) {
         var ul = el("ul");
         q.expl.forEach(function (t) { ul.appendChild(el("li", null, t)); });
         ex.appendChild(ul);
-        card.appendChild(ex);
+      } else if (q.past) {
+        ex.appendChild(el("div", "hint", "기출문제는 공식 정답만 표시되며 해설은 제공되지 않습니다."));
       }
-      list.appendChild(card);
-    });
+      card.appendChild(ex);
+    }
+    list.appendChild(card);
 
-    var answered = qs.filter(function (q, i) { return sv.a[i] != null; }).length;
-    $("grade").style.display = sv.g ? "none" : "";
-    $("retry").style.display = sv.g ? "" : "none";
-    $("grade").textContent = "채점하기 (" + answered + "/" + qs.length + ")";
-    if (sv.g) {
-      var c = qs.filter(function (q, i) { return sv.a[i] === q.answer; }).length;
-      $("result").textContent = qs.length + "문제 중 " + c + "문제 정답 (" + Math.round(c / qs.length * 100) + "점)";
-    } else $("result").textContent = "";
+    // 아래 버튼
+    var nChecked = qs.filter(function (x, j) { return checked(sv, j); }).length;
+    var next = -1;                                // 다음에 풀 문제(아직 확인하지 않은 것)
+    for (var s = 1; s <= n; s++) { var t = (i + s) % n; if (!checked(sv, t)) { next = t; break; } }
+    $("pos").textContent = (i + 1) + " / " + n;
+    $("back").disabled = i === 0;
+    $("back").onclick = function () { state.qi = i - 1; render(); };
+    var act = $("grade");
+    if (!done) {
+      act.textContent = "정답 확인";
+      act.disabled = sv.a[i] == null;
+      act.onclick = function () {
+        sv.c[i] = true;
+        if (qs.every(function (x, j) { return checked(sv, j); })) sv.g = true;
+        store.set(key(subj), sv); render();
+      };
+    } else if (next >= 0) {
+      act.textContent = "다음 문제";
+      act.disabled = false;
+      act.onclick = function () { state.qi = next; render(); toQuestion(); };
+    } else {
+      act.textContent = i < n - 1 ? "다음 문제" : "처음 문제로";
+      act.disabled = false;
+      act.onclick = function () { state.qi = i < n - 1 ? i + 1 : 0; render(); toQuestion(); };
+    }
+    $("skip").style.display = !done && next >= 0 && next !== i ? "" : "none";
+    $("skip").onclick = function () { state.qi = next; render(); toQuestion(); };
+    $("retry").style.display = nChecked ? "" : "none";
+    var c = qs.filter(function (x, j) { return checked(sv, j) && isRight(x, sv.a[j]); }).length;
+    $("result").textContent = sv.g
+      ? n + "문제 중 " + c + "문제 정답 (" + Math.round(c / n * 100) + "점)"
+      : (nChecked ? "확인 " + nChecked + "/" + n + " · 정답 " + c : "");
 
     var armed = false;
-    $("grade").onclick = function () {
-      if (answered < qs.length && !armed) {
-        armed = true;
-        this.textContent = "안 푼 문제 " + (qs.length - answered) + "개 · 한 번 더 누르면 채점";
-        return;
-      }
-      sv.g = true; store.set(key(subj), sv); render(); window.scrollTo(0, 0);
+    $("retry").textContent = "다시 풀기";
+    $("retry").onclick = function () {
+      if (!armed) { armed = true; this.textContent = "한 번 더 누르면 기록 삭제"; return; }
+      store.set(key(subj), { a: [], c: [], g: false }); state.qi = 0; render(); window.scrollTo(0, 0);
     };
-    $("retry").onclick = function () { store.set(key(subj), { a: [], g: false }); render(); window.scrollTo(0, 0); };
-    $("newSet").onclick = function () { store.set("sp-set:" + state.date + ":" + subj.id, no + 1); render(); window.scrollTo(0, 0); };
+    $("newSet").onclick = function () { store.set("sp-set:" + state.date + ":" + subj.id, no + 1); state.qi = -1; render(); window.scrollTo(0, 0); };
   }
 
-  $("prev").onclick = function () { state.date = shift(state.date, -1); render(); };
-  $("next").onclick = function () { state.date = shift(state.date, 1); render(); };
-  $("today").onclick = function () { state.date = fmt(new Date()); render(); };
-  $("date").onchange = function () { if (this.value) { state.date = this.value; render(); } };
+  $("prev").onclick = function () { state.date = shift(state.date, -1); state.qi = -1; render(); };
+  $("next").onclick = function () { state.date = shift(state.date, 1); state.qi = -1; render(); };
+  $("today").onclick = function () { state.date = fmt(new Date()); state.qi = -1; render(); };
+  $("date").onchange = function () { if (this.value) { state.date = this.value; state.qi = -1; render(); } };
 
   if (!BANK.length) { $("list").textContent = "문제은행 파일(questions-*.js)을 불러오지 못했습니다."; return; }
+  state.qi = -1;
   render();
 })();
 </script>
