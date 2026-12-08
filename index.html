@@ -23,7 +23,12 @@
     line-height: 1.6; word-break: keep-all; }
   .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 80px; }
   header h1 { font-size: 22px; margin: 0 0 2px; }
-  header p { margin: 0; color: var(--sub); font-size: 14px; }
+  header p { margin: 6px 0 0; padding: 10px 14px; color: var(--sub); font-size: 14px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  .helpbtn { width: 26px; height: 26px; margin-left: 6px; padding: 0; vertical-align: 3px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--card); color: var(--sub); font: inherit; font-size: 15px;
+    font-weight: 700; line-height: 1; cursor: pointer; }
+  .helpbtn[aria-expanded=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0 10px; }
   .bar input[type=date] { font: inherit; padding: 6px 8px; border: 1px solid var(--line);
     border-radius: 8px; background: var(--card); color: var(--ink); }
@@ -194,8 +199,10 @@
 </script>
 <div class="wrap">
   <header>
-    <h1>사회복지사 1급 · 하루 30문제</h1>
-    <p>날마다 1·2·3교시 10문제씩, 모두 30문제가 새로 출제됩니다. 한 문제씩 풀고 바로 정답을 확인하세요.</p>
+    <h1>사회복지사 1급 · 하루 30문제
+      <button type="button" id="helpBtn" class="helpbtn" aria-label="도움말" aria-expanded="false" aria-controls="help">?</button></h1>
+    <p id="help" hidden>날마다 1·2·3교시 10문제씩, 모두 30문제가 새로 출제됩니다. 한 문제씩 풀고 바로 정답을 확인하세요.<br>
+      세 교시를 모두 풀면 오늘의 합격 여부가 나옵니다. (합격 기준: 교시별 40% 이상, 전체 60% 이상)</p>
   </header>
 
   <div class="bar">
@@ -489,15 +496,11 @@
     var box = $("verdict"); box.innerHTML = ""; box.className = "verdictbox"; box.onclick = null;
     var fails = res.filter(function (x) { return x.c < x.n * CUT_SUBJECT; });
     var rows = res.map(function (x) { return x.name + " " + x.c + "/" + x.n; }).join(" · ");
-    if (res.length < GROUPS.length) {
-      lastVerdict = null;
-      box.appendChild(el("div", null, "오늘의 판정 · 세 교시를 모두 풀면 합격 여부가 나옵니다. (" + res.length + "/" + GROUPS.length + " 교시 완료)"));
-      if (rows) box.appendChild(el("div", "rows", rows));
-      if (fails.length) box.appendChild(el("div", "warn",
-        "과락 발생: " + fails.map(function (x) { return x.name + " " + x.c + "/" + x.n; }).join(", ") + " (교시별 40% 이상 필요)"));
-      else box.appendChild(el("div", "rows", "합격 기준: 교시별 40% 이상, 전체 60% 이상"));
+    if (res.length < GROUPS.length) {   // 세 교시를 다 풀기 전에는 판정 상자를 보이지 않는다
+      lastVerdict = null; box.style.display = "none";
       return;
     }
+    box.style.display = "";
     var c = 0, n = 0;
     res.forEach(function (x) { c += x.c; n += x.n; });
     var need = Math.ceil(n * CUT_TOTAL), pass = !fails.length && c >= need;
@@ -731,6 +734,10 @@
   $("today").onclick = function () { state.date = fmt(new Date()); state.qi = -1; render(); };
   $("date").onchange = function () { if (this.value) { state.date = this.value; state.qi = -1; render(); } };
 
+  $("helpBtn").onclick = function () {
+    var h = $("help"); h.hidden = !h.hidden;
+    this.setAttribute("aria-expanded", h.hidden ? "false" : "true");
+  };
   if (!BANK.length) { $("list").textContent = "문제은행 파일(questions-*.js)을 불러오지 못했습니다."; return; }
   state.qi = -1;
   render();
