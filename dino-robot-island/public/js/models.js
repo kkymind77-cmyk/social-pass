@@ -112,14 +112,75 @@ export function makeGiantRobot() {
   const g = new THREE.Group();
   const eyeMat = mat(0x222831, { emissive: 0x000000 });
   const steel = 0x7f8fa6, rust = 0x9c6b4a;
-  g.add(box(5, 6, 3.5, steel, 0, 4.2, 0), box(3.4, 1.2, 3.7, rust, 0, 3.2, 0),
-    box(3, 2.6, 3, steel, 0, 8.6, 0),
-    box(0.7, 0.5, 0.1, eyeMat, -0.7, 8.9, 1.53), box(0.7, 0.5, 0.1, eyeMat, 0.7, 8.9, 1.53),
-    box(0.3, 1.4, 0.3, rust, 0, 10.6, 0),
-    box(1.4, 5, 1.6, steel, -3.3, 4.4, 0.3), box(1.4, 5, 1.6, steel, 3.3, 4.4, 0.3),
+  const head = new THREE.Group(); head.position.y = 8.6;
+  head.add(box(3, 2.6, 3, steel), box(0.7, 0.5, 0.1, eyeMat, -0.7, 0.3, 1.53), box(0.7, 0.5, 0.1, eyeMat, 0.7, 0.3, 1.53), box(0.3, 1.4, 0.3, rust, 0, 2, 0));
+  const arm = x => { const a = new THREE.Group(); a.position.set(x, 6.6, 0.3); a.add(box(1.4, 5, 1.6, steel, 0, -2.2, 0)); return a; };
+  const armL = arm(-3.3), armR = arm(3.3);
+  const chest = box(1.6, 1.6, 0.2, mat(0x222831, { emissive: 0x000000 }), 0, 5, 1.8);
+  g.add(head, armL, armR, chest, box(5, 6, 3.5, steel, 0, 4.2, 0), box(3.4, 1.2, 3.7, rust, 0, 3.2, 0),
     box(1.8, 1.6, 5, steel, -1.4, 0.9, 3), box(1.8, 1.6, 5, steel, 1.4, 0.9, 3),
     box(2, 1.9, 1.4, rust, -1.4, 1.1, 5.8), box(2, 1.9, 1.4, rust, 1.4, 1.1, 5.8));
-  g.userData.eyeMat = eyeMat;
+  g.userData = { eyeMat, head, armL, armR, chest: chest.material };
+  return g;
+}
+
+// 고장 난 로봇: 등 뒤에 빨간 버튼이 있다
+export function makeRogue() {
+  const g = new THREE.Group();
+  const eye = mat(0xff2d2d, { emissive: 0xaa0000 });
+  const button = mat(0xff3b3b, { emissive: 0x991111 });
+  g.add(box(1.5, 1.6, 1.2, 0x57606f, 0, 1.5, 0), box(1.52, 0.3, 1.22, 0xe1b12c, 0, 1.1, 0),
+    box(1.1, 0.9, 1.0, 0x747d8c, 0, 2.75, 0), box(0.9, 0.22, 0.08, eye, 0, 2.85, 0.52),
+    box(0.5, 0.7, 1.5, 0x2f3542, -0.75, 0.35, 0), box(0.5, 0.7, 1.5, 0x2f3542, 0.75, 0.35, 0),
+    box(0.3, 0.3, 1.2, 0x2f3542, -0.95, 1.8, 0.5), box(0.3, 0.3, 1.2, 0x2f3542, 0.95, 1.8, 0.5),
+    box(0.7, 0.7, 0.25, button, 0, 1.7, -0.7), box(0.08, 0.5, 0.08, 0x2f3542, 0.3, 3.4, 0));
+  const dizzy = emojiSprite('💫', 1.8); dizzy.position.y = 4.4;
+  const ok = emojiSprite('💚', 1.5); ok.position.y = 4.2;
+  g.add(dizzy, ok);
+  g.userData = { eye, button, dizzy, ok };
+  return g;
+}
+
+export function makeRex() {
+  const g = new THREE.Group(), body = new THREE.Group();
+  const red = 0xa83c2e, dark = 0x7a2a20;
+  const legL = box(1.1, 3, 1.4, dark, -1, 1.5, -0.3), legR = box(1.1, 3, 1.4, dark, 1, 1.5, -0.3);
+  const tail = cone(1.1, 5.5, red, 0, 4, -4.8); tail.rotation.x = -Math.PI / 2;
+  const jaw = box(1.9, 0.6, 2.6, dark, 0, 4.55, 3.9);
+  const eye = mat(0xffe066, { emissive: 0x886600 });
+  body.add(legL, legR, tail, jaw,
+    box(2.6, 2.7, 5, red, 0, 4, 0), box(2.2, 1.9, 3.1, red, 0, 5.8, 3.6),
+    box(0.25, 0.3, 0.25, eye, -1.12, 6.2, 4.2), box(0.25, 0.3, 0.25, eye, 1.12, 6.2, 4.2),
+    box(0.35, 1.0, 0.35, dark, -1.3, 3.6, 2.2), box(0.35, 1.0, 0.35, dark, 1.3, 3.6, 2.2));
+  for (let i = 0; i < 5; i++) body.add(box(0.22, 0.35, 0.22, 0xffffff, -0.8 + i * 0.4, 4.75, 5.05));
+  g.add(body);
+  const icons = {};
+  for (const [k, e] of [['sleep', '💤'], ['stir', '❗'], ['peek', '👁️'], ['angry', '😡']]) {
+    const sp = emojiSprite(e, 3.2); sp.position.y = 9.5; sp.visible = false; g.add(sp); icons[k] = sp;
+  }
+  g.userData = { body, legL, legR, jaw, icons };
+  return g;
+}
+
+export function makeStar() {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), mat(0xfff06a, { emissive: 0x9a7d00 }));
+  gem.position.y = 1.2;
+  const icon = emojiSprite('⭐', 1.3); icon.position.y = 2.6;
+  g.add(gem, icon);
+  g.userData.gem = gem;
+  return g;
+}
+
+export function makeNestCore() {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.8, 0), mat(0xff9f1a, { emissive: 0xaa4400 }));
+  gem.position.y = 1.3;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 24, 6, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.3, depthWrite: false }));
+  beam.position.y = 12;
+  g.add(gem, beam);
+  g.userData = { gem, beam };
   return g;
 }
 

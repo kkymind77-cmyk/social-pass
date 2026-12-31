@@ -29,6 +29,11 @@
   #hint { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.55); color: #fff; border-radius: 18px; padding: 6px 16px; text-align: center; max-width: 56vw; }
   #hint .ico { font-size: 28px; line-height: 1.2; }
   #hint .txt { font-size: 14px; opacity: .95; }
+  #missions, #hostMissions { font-size: 15px; font-weight: 700; line-height: 1.5; }
+  #missions { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); background: rgba(255,255,255,.85); border-radius: 14px; padding: 5px 11px; }
+  #missions b, #hostMissions b { font-size: 12px; display: block; }
+  #missions .ok, #hostMissions .ok { color: #1e9e4a; }
+  #hostMissions { text-align: left; margin-top: 8px; }
   #toast { position: absolute; top: 28%; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.95); border-radius: 18px; padding: 10px 20px; font-size: 20px; font-weight: 800; opacity: 0; transition: opacity .3s; text-align: center; }
   #toast.show { opacity: 1; }
   #win { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-shadow: 0 3px 10px rgba(0,0,0,.6); font-weight: 900; text-align: center; }
@@ -64,8 +69,10 @@
   <div id="chips">
     <div class="chip" id="chipDino"></div>
     <div class="chip" id="chipRobot"></div>
+    <div class="chip" id="chipCore"></div>
   </div>
   <div id="hint"><div class="ico"></div><div class="txt"></div></div>
+  <div id="missions"></div>
   <div id="toast"></div>
   <div id="win" class="hidden"><div class="a">🎉🤖🦕🎉</div><div class="b">거대 로봇의 심장을 찾았다!<br>1단계 성공!</div></div>
   <div id="pad">
@@ -80,6 +87,7 @@
   <div class="url" id="hostUrl"></div>
   <ul id="hostPlayers"></ul>
   <div class="prog" id="hostProg"></div>
+  <div id="hostMissions"></div>
   <button id="resetBtn">처음부터 다시 하기</button>
 </div>
 

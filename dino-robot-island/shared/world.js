@@ -8,6 +8,13 @@ export const BERRIES_NEEDED = 3;
 export const CAMP = { x: 0, z: 88 };
 export const BENCH = { x: 7, z: 83 };
 export const DINO_HOME = { x: 40, z: 25 };
+// 2단계: 티라노 둥지와 고장 난 로봇 숲
+export const NEST = { x: 55, z: -50 };
+export const NEST_CORE = { x: 50, z: -46.5 };
+export const NEST_SAFE = 45;   // 여기까지 도망치면 성공
+export const REX_SENSE = 20;   // 눈 뜬 티라노가 움직임을 알아채는 거리
+export const ROGUE_HOME = { x: -58, z: 24 };
+export const ROGUE_COUNT = 3;
 
 // 고대 로봇 유적: 바깥 고리(바위로 막힘)와 안쪽 고리(문으로 막힘)
 export const RUINS = {
@@ -46,6 +53,7 @@ export function height(x, z) {
   }
   h = flatten(h, x, z, RUINS, 24, 36, 6);
   h = flatten(h, x, z, CAMP, 8, 18, 1.4);
+  h = flatten(h, x, z, NEST, 13, 26, 4.5);
   return h;
 }
 
@@ -96,7 +104,7 @@ function scatter(rand, n, ok, minGap) {
   while (out.length < n && guard++ < 20000) {
     const p = { x: (rand() * 2 - 1) * ISLAND_R, z: (rand() * 2 - 1) * ISLAND_R };
     if (height(p.x, p.z) < 0.9) continue;
-    if (dist(p, RUINS) < 40) continue;
+    if (dist(p, RUINS) < 40 || dist(p, NEST) < 30) continue;
     if (!ok(p)) continue;
     if (out.some(q => dist(p, q) < minGap)) continue;
     out.push({ id: out.length + 1, x: +p.x.toFixed(1), z: +p.z.toFixed(1) });
@@ -116,6 +124,28 @@ export const BERRIES = scatter(rng(21), 8, p => dist(p, DINO_HOME) > 8 && dist(p
 
 // 나무: 캠프·풀밭·유적을 피해서
 export const TREES = scatter(rng(99), 150,
-  p => dist(p, CAMP) > 18 && dist(p, DINO_HOME) > 26 && height(p.x, p.z) > 2.2, 5);
+  p => dist(p, CAMP) > 18 && dist(p, DINO_HOME) > 26 && dist(p, ROGUE_HOME) > 22 && height(p.x, p.z) > 2.2, 5);
 
 export const DINO_COUNT = 4;
+
+// ---------- 2단계: 오늘의 미션과 별 조각 ----------
+export const STAR_COUNT = 12;
+// 날짜(예: 20261231)마다 별 조각 위치가 달라진다
+export function starsFor(day) {
+  return scatter(rng(day), STAR_COUNT, p => dist(p, CAMP) > 14, 16);
+}
+
+export const MISSIONS = {
+  stars: { icon: '⭐', text: '별 조각 모으기', goal: 10 },
+  rogue: { icon: '🤖', text: '고장 난 로봇 멈추기', goal: 3 },
+  rex: { icon: '🦖', text: '티라노에게서 도망치기', goal: 1 },
+  jump: { icon: '⬆️', text: '폴짝 점프하기', goal: 40 },
+  wave: { icon: '👋', text: '서로 인사하기', goal: 8 },
+  ride: { icon: '🦕', text: '공룡 타고 달리기', goal: 400 },
+};
+// 별 조각은 매일 나오고, 나머지 중 두 개를 날짜에 따라 고른다
+export function missionsFor(day) {
+  const rest = Object.keys(MISSIONS).filter(k => k !== 'stars'), r = rng(day * 7 + 1);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return ['stars', rest[0], rest[1]];
+}
