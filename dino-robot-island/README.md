@@ -13,6 +13,8 @@ npm install      # 처음 한 번만
 npm start
 ```
 
+Windows에서는 `start-game.bat`을 더블클릭하면 서버가 켜지고 큰 화면이 자동으로 열립니다.
+
 1. PC 브라우저에서 `http://localhost:3000/host` 를 열면 섬 전체 화면과 QR코드가 나옵니다.
 2. 같은 와이파이에 연결된 휴대폰으로 QR을 찍고, 이름과 색을 고르면 입장합니다.
 3. PC에서도 `http://localhost:3000/` 을 열면 키보드로 함께 놀 수 있습니다.
