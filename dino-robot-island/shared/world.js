@@ -15,6 +15,13 @@ export const NEST_SAFE = 45;   // 여기까지 도망치면 성공
 export const REX_SENSE = 20;   // 눈 뜬 티라노가 움직임을 알아채는 거리
 export const ROGUE_HOME = { x: -58, z: 24 };
 export const ROGUE_COUNT = 3;
+// 4단계: 하늘 언덕(익룡), 구름 섬, 거대 로봇
+export const CLIFF = { x: -5, z: -84 };
+export const CLIFF_H = 20;
+export const PTERO_COUNT = 3;
+export const PTERO_COST = 5;
+export const CLOUD = { x: -92, z: -62, y: 34, r: 13 };
+export const CLOUD_PLATES = [{ x: CLOUD.x - 7.5, z: CLOUD.z }, { x: CLOUD.x + 7.5, z: CLOUD.z }];
 
 // 고대 로봇 유적: 바깥 고리(바위로 막힘)와 안쪽 고리(문으로 막힘)
 export const RUINS = {
@@ -54,6 +61,7 @@ export function height(x, z) {
   h = flatten(h, x, z, RUINS, 24, 36, 6);
   h = flatten(h, x, z, CAMP, 8, 18, 1.4);
   h = flatten(h, x, z, NEST, 13, 26, 4.5);
+  h = flatten(h, x, z, CLIFF, 7, 22, CLIFF_H);
   return h;
 }
 
@@ -66,7 +74,8 @@ export function angDiff(a, b) {
 
 // 유적 고리를 통과할 수 있는지 판정해서 이동 위치를 보정한다.
 // w: { rock: 남은 바위 체력, gate: 문이 열렸는지 }
-export function resolveMove(px, pz, nx, nz, w) {
+// air: 날고 있거나 구름 위에 있을 때 (바다 위로도 갈 수 있다)
+export function resolveMove(px, pz, nx, nz, w, air) {
   const rings = [
     { r: RUINS.outer, half: RUINS.outerHalf, open: w.rock <= 0 },
     { r: RUINS.inner, half: RUINS.innerHalf, open: !!w.gate },
@@ -83,6 +92,7 @@ export function resolveMove(px, pz, nx, nz, w) {
     if (r2 !== nr) { nx = RUINS.x + r2 * Math.cos(a); nz = RUINS.z + r2 * Math.sin(a); }
   }
   // 깊은 바다로는 못 나간다
+  if (air) return Math.hypot(nx, nz) > 175 ? { x: px, z: pz } : { x: nx, z: nz };
   if (height(nx, nz) < -2.5) return { x: px, z: pz };
   return { x: nx, z: nz };
 }
@@ -104,7 +114,7 @@ function scatter(rand, n, ok, minGap) {
   while (out.length < n && guard++ < 20000) {
     const p = { x: (rand() * 2 - 1) * ISLAND_R, z: (rand() * 2 - 1) * ISLAND_R };
     if (height(p.x, p.z) < 0.9) continue;
-    if (dist(p, RUINS) < 40 || dist(p, NEST) < 30) continue;
+    if (dist(p, RUINS) < 40 || dist(p, NEST) < 30 || dist(p, CLIFF) < 25) continue;
     if (!ok(p)) continue;
     if (out.some(q => dist(p, q) < minGap)) continue;
     out.push({ id: out.length + 1, x: +p.x.toFixed(1), z: +p.z.toFixed(1) });
@@ -149,3 +159,32 @@ export function missionsFor(day) {
   for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   return ['stars', rest[0], rest[1]];
 }
+
+// ---------- 3단계: 짓기와 꾸미기 (별 조각으로 산다) ----------
+export const BUILDS = {
+  fence: { icon: '🪵', name: '울타리', cost: 1 },
+  flower: { icon: '🌼', name: '꽃밭', cost: 1 },
+  torch: { icon: '🔥', name: '횃불', cost: 1 },
+  flag: { icon: '🚩', name: '깃발', cost: 2 },
+  tent: { icon: '⛺', name: '텐트', cost: 3 },
+  tramp: { icon: '🤸', name: '방방', cost: 4 },
+  statue: { icon: '🗿', name: '공룡 동상', cost: 5 },
+};
+export const HATS = [
+  { icon: '🧢', name: '모자', cost: 0 },
+  { icon: '🦖', name: '공룡 후드', cost: 3 },
+  { icon: '🤖', name: '로봇 헬멧', cost: 3 },
+  { icon: '🤠', name: '탐험가 모자', cost: 4 },
+  { icon: '🐂', name: '뿔 투구', cost: 5 },
+  { icon: '👑', name: '왕관', cost: 6 },
+];
+export const MAX_BUILDS = 150;
+export function canBuildAt(x, z) {
+  const p = { x, z };
+  return height(x, z) > 0.6 && dist(p, RUINS) > 38 && dist(p, NEST) > 28 && dist(p, BENCH) > 4;
+}
+
+// ---------- 4단계 ----------
+export const GIANT_START = polar(31, RUINS.gap);
+// 거대 로봇 주먹으로만 부술 수 있는 큰 바위 (매일 다시 생긴다)
+export const BOULDERS = scatter(rng(55), 6, p => dist(p, CAMP) > 25 && dist(p, DINO_HOME) > 22 && dist(p, ROGUE_HOME) > 20, 28);

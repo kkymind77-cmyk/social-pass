@@ -40,7 +40,31 @@ export function labelSprite(text, color = '#fff') {
   return s;
 }
 
-export function makePlayer(color, name) {
+// 모자 6종 (W.HATS 순서와 같다)
+function makeHat(i, color) {
+  const g = new THREE.Group();
+  if (i === 1) { // 공룡 후드
+    g.add(box(0.74, 0.5, 0.74, 0x4caf50, 0, 2.0, -0.02));
+    for (let k = 0; k < 3; k++) g.add(cone(0.14, 0.34, 0xffb74d, 0, 2.4, 0.2 - k * 0.24, 4));
+    g.add(box(0.1, 0.12, 0.06, 0xffffff, -0.2, 2.2, 0.37), box(0.1, 0.12, 0.06, 0xffffff, 0.2, 2.2, 0.37));
+  } else if (i === 2) { // 로봇 헬멧
+    g.add(box(0.76, 0.42, 0.76, 0xb0bec5, 0, 2.1, 0), box(0.5, 0.12, 0.06, mat(0x00e5ff, { emissive: 0x0097a7 }), 0, 2.08, 0.4),
+      box(0.05, 0.4, 0.05, 0x607d8b, 0, 2.5, 0), box(0.14, 0.14, 0.14, mat(0xff5252, { emissive: 0xaa1111 }), 0, 2.75, 0));
+  } else if (i === 3) { // 탐험가 모자
+    g.add(box(1.25, 0.08, 1.25, 0x8d6e63, 0, 2.1, 0), box(0.68, 0.34, 0.68, 0x8d6e63, 0, 2.3, 0), box(0.7, 0.1, 0.7, 0x4e342e, 0, 2.2, 0));
+  } else if (i === 4) { // 뿔 투구
+    g.add(box(0.74, 0.34, 0.74, 0x90a4ae, 0, 2.15, 0));
+    for (const sx of [-1, 1]) { const h = cone(0.14, 0.6, 0xfff3d6, sx * 0.5, 2.45, 0, 5); h.rotation.z = -sx * 0.6; g.add(h); }
+  } else if (i === 5) { // 왕관
+    const gold = mat(0xffd54f, { emissive: 0x7a5c00 });
+    g.add(box(0.7, 0.22, 0.7, gold, 0, 2.15, 0));
+    for (const [x, z] of [[-0.28, 0.28], [0.28, 0.28], [-0.28, -0.28], [0.28, -0.28], [0, 0.3]]) g.add(box(0.14, 0.26, 0.14, gold, x, 2.36, z));
+    g.add(box(0.12, 0.12, 0.06, mat(0xe53935, { emissive: 0x7a0000 }), 0, 2.16, 0.36));
+  } else g.add(box(0.7, 0.2, 0.7, color, 0, 2.15, 0), box(0.7, 0.08, 0.3, color, 0, 2.08, 0.45)); // 기본 모자
+  return g;
+}
+
+export function makePlayer(color, name, hat = 0) {
   const g = new THREE.Group();
   const legL = box(0.3, 0.7, 0.3, 0x34495e, -0.2, 0.35, 0);
   const legR = box(0.3, 0.7, 0.3, 0x34495e, 0.2, 0.35, 0);
@@ -50,8 +74,7 @@ export function makePlayer(color, name) {
     box(0.8, 0.8, 0.5, color, 0, 1.1, 0),
     box(0.5, 0.6, 0.25, 0x7f8c8d, 0, 1.15, -0.36), // 배낭
     box(0.6, 0.6, 0.6, 0xffd9b3, 0, 1.8, 0),
-    box(0.7, 0.2, 0.7, color, 0, 2.15, 0), // 모자
-    box(0.7, 0.08, 0.3, color, 0, 2.08, 0.45),
+    makeHat(hat, color),
     box(0.1, 0.1, 0.05, 0x222222, -0.15, 1.85, 0.31),
     box(0.1, 0.1, 0.05, 0x222222, 0.15, 1.85, 0.31));
   const label = labelSprite(name);
@@ -109,18 +132,20 @@ export function makeRobot(color) {
 }
 
 export function makeGiantRobot() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), top = new THREE.Group();
   const eyeMat = mat(0x222831, { emissive: 0x000000 });
   const steel = 0x7f8fa6, rust = 0x9c6b4a;
   const head = new THREE.Group(); head.position.y = 8.6;
   head.add(box(3, 2.6, 3, steel), box(0.7, 0.5, 0.1, eyeMat, -0.7, 0.3, 1.53), box(0.7, 0.5, 0.1, eyeMat, 0.7, 0.3, 1.53), box(0.3, 1.4, 0.3, rust, 0, 2, 0));
-  const arm = x => { const a = new THREE.Group(); a.position.set(x, 6.6, 0.3); a.add(box(1.4, 5, 1.6, steel, 0, -2.2, 0)); return a; };
+  const arm = x => { const a = new THREE.Group(); a.position.set(x, 6.6, 0.3); a.add(box(1.4, 5, 1.6, steel, 0, -2.2, 0), box(1.7, 1.5, 1.9, rust, 0, -4.9, 0)); return a; };
   const armL = arm(-3.3), armR = arm(3.3);
   const chest = box(1.6, 1.6, 0.2, mat(0x222831, { emissive: 0x000000 }), 0, 5, 1.8);
-  g.add(head, armL, armR, chest, box(5, 6, 3.5, steel, 0, 4.2, 0), box(3.4, 1.2, 3.7, rust, 0, 3.2, 0),
-    box(1.8, 1.6, 5, steel, -1.4, 0.9, 3), box(1.8, 1.6, 5, steel, 1.4, 0.9, 3),
-    box(2, 1.9, 1.4, rust, -1.4, 1.1, 5.8), box(2, 1.9, 1.4, rust, 1.4, 1.1, 5.8));
-  g.userData = { eyeMat, head, armL, armR, chest: chest.material };
+  top.add(head, armL, armR, chest, box(5, 6, 3.5, steel, 0, 4.2, 0), box(3.4, 1.2, 3.7, rust, 0, 3.2, 0));
+  // 다리는 엉덩이를 축으로 돈다: 앉아 있을 때는 앞으로 뻗고, 일어서면 아래로 내린다
+  const leg = x => { const l = new THREE.Group(); l.position.set(x, 1.7, 0); l.add(box(1.8, 4.9, 1.8, steel, 0, -2.45, 0), box(2, 1.2, 2.8, rust, 0, -4.5, 0.4)); l.rotation.x = -Math.PI / 2; return l; };
+  const legL = leg(-1.4), legR = leg(1.4);
+  g.add(top, legL, legR);
+  g.userData = { eyeMat, head, armL, armR, chest: chest.material, top, legL, legR };
   return g;
 }
 
@@ -264,5 +289,121 @@ export function makeCore() {
   beam.position.y = 15;
   g.add(gem, beam, box(1.6, 0.8, 1.6, 0x57606f, 0, 0.4, 0));
   g.userData.gem = gem;
+  return g;
+}
+
+// ---------- 3~4단계 모델 ----------
+export function makePtero(tint) {
+  const g = new THREE.Group();
+  const col = [0xe07a5f, 0x3d9bd4, 0xb56576][tint % 3], dark = new THREE.Color(col).multiplyScalar(0.7).getHex();
+  const wing = sx => {
+    const w = new THREE.Group(); w.position.set(sx * 0.45, 1.5, 0.1);
+    w.add(box(3.2, 0.1, 1.5, dark, sx * 1.6, 0, 0), box(1.6, 0.1, 0.9, col, sx * 3.6, 0, -0.2));
+    return w;
+  };
+  const wingL = wing(-1), wingR = wing(1);
+  const beak = cone(0.2, 1.4, 0xffd166, 0, 1.75, 2.35, 5); beak.rotation.x = Math.PI / 2;
+  const crest = cone(0.18, 1.0, dark, 0, 2.2, 1.0, 4); crest.rotation.x = -1.2;
+  const saddle = box(0.8, 0.2, 0.8, 0xffffff, 0, 1.75, -0.1); saddle.material = mat(0xffffff, {}); saddle.visible = false;
+  g.add(wingL, wingR, beak, crest, saddle,
+    box(0.9, 0.7, 2.2, col, 0, 1.35, 0), box(0.55, 0.55, 0.9, col, 0, 1.75, 1.4),
+    box(0.1, 0.12, 0.1, 0x111111, -0.29, 1.85, 1.6), box(0.1, 0.12, 0.1, 0x111111, 0.29, 1.85, 1.6),
+    box(0.16, 1.0, 0.16, dark, -0.25, 0.5, -0.3), box(0.16, 1.0, 0.16, dark, 0.25, 0.5, -0.3),
+    box(0.3, 0.2, 1.0, dark, 0, 1.3, -1.5));
+  const icon = emojiSprite('⭐', 1.3); icon.position.y = 3.6; icon.visible = false; g.add(icon);
+  g.userData = { wingL, wingR, saddle, icon, legs: [] };
+  return g;
+}
+
+export function makeBuild(kind, color) {
+  const g = new THREE.Group();
+  switch (kind) {
+    case 'fence':
+      g.add(box(2.4, 0.16, 0.14, 0xa1887f, 0, 0.9, 0), box(2.4, 0.16, 0.14, 0xa1887f, 0, 0.45, 0),
+        box(0.2, 1.2, 0.2, 0x6d4c41, -1.05, 0.6, 0), box(0.2, 1.2, 0.2, 0x6d4c41, 1.05, 0.6, 0));
+      break;
+    case 'flower':
+      g.add(box(1.6, 0.14, 1.6, 0x5d9c3f, 0, 0.07, 0));
+      [[-0.5, -0.4, 0xff6b9d], [0.4, -0.5, 0xffd93d], [0, 0.1, 0xffffff], [-0.4, 0.5, 0xff8a3d], [0.5, 0.4, 0xb388ff]].forEach(([x, z, c]) =>
+        g.add(box(0.06, 0.45, 0.06, 0x2e7d32, x, 0.3, z), box(0.26, 0.2, 0.26, c, x, 0.6, z)));
+      break;
+    case 'torch': {
+      const flame = cone(0.22, 0.55, 0xffa726, 0, 2.0, 0, 5); flame.material = mat(0xffa726, { emissive: 0xff6f00 });
+      g.add(box(0.18, 1.7, 0.18, 0x6d4c41, 0, 0.85, 0), box(0.34, 0.16, 0.34, 0x424242, 0, 1.7, 0), flame);
+      g.userData.flame = flame;
+      break;
+    }
+    case 'flag':
+      g.add(box(0.12, 3.4, 0.12, 0xeceff1, 0, 1.7, 0), box(1.3, 0.8, 0.06, color, 0.7, 2.9, 0));
+      break;
+    case 'tent': {
+      const t = new THREE.Mesh(new THREE.ConeGeometry(2.1, 2.6, 4), mat(color)); t.position.y = 1.3; t.rotation.y = Math.PI / 4;
+      g.add(t, box(0.9, 1.3, 0.1, 0x3e2723, 0, 0.65, 1.42));
+      break;
+    }
+    case 'tramp':
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 12), mat(0x263238)).translateY(0.62),
+        new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 6, 14), mat(color)).rotateX(Math.PI / 2).translateZ(-0.62));
+      for (let i = 0; i < 4; i++) g.add(box(0.12, 0.6, 0.12, 0x90a4ae, Math.cos(i * 1.57 + 0.78) * 1.3, 0.3, Math.sin(i * 1.57 + 0.78) * 1.3));
+      break;
+    case 'statue':
+      g.add(box(1.6, 0.5, 2.2, 0x9e9e9e, 0, 0.25, 0), box(0.8, 0.8, 1.5, 0xbdbdbd, 0, 1.2, 0), box(0.55, 0.6, 0.7, 0xbdbdbd, 0, 1.75, 0.9),
+        box(0.25, 0.6, 0.25, 0xbdbdbd, -0.25, 0.75, 0.4), box(0.25, 0.6, 0.25, 0xbdbdbd, 0.25, 0.75, 0.4),
+        box(0.25, 0.6, 0.25, 0xbdbdbd, -0.25, 0.75, -0.4), box(0.25, 0.6, 0.25, 0xbdbdbd, 0.25, 0.75, -0.4),
+        cone(0.2, 0.9, 0xbdbdbd, 0, 1.3, -1.1, 4).rotateX(-Math.PI / 2));
+      break;
+  }
+  return g;
+}
+
+export function makeGift(star) {
+  const g = new THREE.Group();
+  if (star) {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), mat(0xfff06a, { emissive: 0xb38f00 })); gem.position.y = 1.3;
+    g.add(gem); g.userData.spin = gem;
+  } else {
+    const b = new THREE.Group();
+    b.add(box(1.2, 1.0, 1.2, 0xe53935, 0, 0.6, 0), box(1.26, 0.2, 0.3, 0xffeb3b, 0, 0.7, 0), box(0.3, 0.2, 1.26, 0xffeb3b, 0, 0.7, 0), box(0.5, 0.3, 0.3, 0xffeb3b, 0, 1.25, 0));
+    g.add(b); g.userData.spin = b;
+  }
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 18, 6, 1, true),
+    new THREE.MeshBasicMaterial({ color: star ? 0xfff06a : 0xff8a80, transparent: true, opacity: 0.3, depthWrite: false }));
+  beam.position.y = 9; g.add(beam);
+  return g;
+}
+
+export function makeBoulder() {
+  const g = new THREE.Group();
+  const r = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 0), mat(0x8d8478)); r.position.y = 2.2;
+  const icon = emojiSprite('👊', 2); icon.position.y = 7;
+  g.add(r, new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), mat(0xfff06a, { emissive: 0xb38f00 })).translateY(5.6), icon);
+  return g;
+}
+
+// 구름 섬: 발판 두 개와 수정 우리 안의 하늘 코어
+export function makeCloud(r, plates) {
+  const g = new THREE.Group();
+  const white = mat(0xffffff, { emissive: 0x666666 });
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, 1.2, 20), white).translateY(-0.6));
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, puff = new THREE.Mesh(new THREE.IcosahedronGeometry(3 + (i % 3), 1), white);
+    puff.position.set(Math.cos(a) * (r - 1), -1.8 - (i % 2), Math.sin(a) * (r - 1)); puff.scale.y = 0.6; g.add(puff);
+  }
+  const plateMeshes = plates.map(p => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.2, 0.3, 10), mat(0x7e57c2, { emissive: 0x000000 }));
+    m.position.set(p.x, 0.15, p.z); g.add(m);
+    const icon = emojiSprite('👣', 1.6); icon.position.set(p.x, 2.2, p.z); g.add(icon);
+    return m;
+  });
+  const cage = new THREE.Group();
+  const bar = mat(0xb39ddb, { emissive: 0x4527a0, transparent: true, opacity: 0.75 });
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; cage.add(box(0.25, 4, 0.25, bar, Math.cos(a) * 1.8, 2, Math.sin(a) * 1.8)); }
+  cage.add(box(4, 0.3, 4, bar, 0, 4.1, 0));
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), mat(0xce93d8, { emissive: 0x7b1fa2 })); gem.position.y = 1.8;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 40, 6, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xe1bee7, transparent: true, opacity: 0.3, depthWrite: false }));
+  beam.position.y = 20;
+  g.add(cage, gem, beam);
+  g.userData = { plateMeshes, cage, gem, beam };
   return g;
 }
