@@ -1,0 +1,207 @@
+// 상자와 원뿔로 만든 로우폴리 모델들. 모든 모델은 +Z 방향을 바라본다.
+import * as THREE from '/lib/three.module.js';
+
+const mats = new Map();
+export function mat(color, opts) {
+  if (opts) return new THREE.MeshLambertMaterial({ color, ...opts });
+  if (!mats.has(color)) mats.set(color, new THREE.MeshLambertMaterial({ color }));
+  return mats.get(color);
+}
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+export function box(w, h, d, color, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(boxGeo, typeof color === 'number' ? mat(color) : color);
+  m.scale.set(w, h, d); m.position.set(x, y, z);
+  return m;
+}
+function cone(r, h, color, x, y, z, seg = 6) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat(color));
+  m.position.set(x, y, z);
+  return m;
+}
+
+export function emojiSprite(emoji, size = 1.6) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.font = '96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(emoji, 64, 70);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(size, size, 1);
+  return s;
+}
+
+export function labelSprite(text, color = '#fff') {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 38px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,.65)'; g.strokeText(text, 128, 34);
+  g.fillStyle = color; g.fillText(text, 128, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(3.2, 0.8, 1);
+  return s;
+}
+
+export function makePlayer(color, name) {
+  const g = new THREE.Group();
+  const legL = box(0.3, 0.7, 0.3, 0x34495e, -0.2, 0.35, 0);
+  const legR = box(0.3, 0.7, 0.3, 0x34495e, 0.2, 0.35, 0);
+  const armL = box(0.22, 0.65, 0.22, color, -0.55, 1.1, 0);
+  const armR = box(0.22, 0.65, 0.22, color, 0.55, 1.1, 0);
+  g.add(legL, legR, armL, armR,
+    box(0.8, 0.8, 0.5, color, 0, 1.1, 0),
+    box(0.5, 0.6, 0.25, 0x7f8c8d, 0, 1.15, -0.36), // 배낭
+    box(0.6, 0.6, 0.6, 0xffd9b3, 0, 1.8, 0),
+    box(0.7, 0.2, 0.7, color, 0, 2.15, 0), // 모자
+    box(0.7, 0.08, 0.3, color, 0, 2.08, 0.45),
+    box(0.1, 0.1, 0.05, 0x222222, -0.15, 1.85, 0.31),
+    box(0.1, 0.1, 0.05, 0x222222, 0.15, 1.85, 0.31));
+  const label = labelSprite(name);
+  label.position.y = 2.9;
+  g.add(label);
+  g.userData = { legL, legR, armL, armR, label };
+  return g;
+}
+
+export function animateWalk(g, t, moving) {
+  const { legL, legR, armL, armR } = g.userData;
+  const s = moving ? Math.sin(t * 12) * 0.7 : 0;
+  legL.rotation.x = s; legR.rotation.x = -s;
+  armL.rotation.x = -s; armR.rotation.x = s;
+}
+
+export function makeDino(tint) {
+  const g = new THREE.Group();
+  const body = [0x6ab04c, 0x48a9a6, 0xd4a24c, 0x8e7cc3][tint % 4];
+  const dark = new THREE.Color(body).multiplyScalar(0.75).getHex();
+  const legs = [[-0.6, 1.0], [0.6, 1.0], [-0.6, -1.0], [0.6, -1.0]].map(([x, z]) => box(0.55, 1.1, 0.55, dark, x, 0.55, z));
+  const frill = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.2, 9), mat(dark));
+  frill.rotation.x = Math.PI / 2 - 0.35; frill.position.set(0, 2.25, 1.55);
+  const horn = (x, y, z, r, h) => { const c = cone(r, h, 0xfff3d6, x, y, z); c.rotation.x = 1.0; return c; };
+  const tail = cone(0.5, 1.8, body, 0, 1.5, -2.2); tail.rotation.x = -Math.PI / 2;
+  const saddle = box(1.3, 0.25, 1.1, 0xffffff, 0, 2.45, -0.1);
+  saddle.material = mat(0xffffff, {});
+  saddle.visible = false;
+  g.add(...legs, frill, tail, saddle,
+    box(1.8, 1.4, 3.0, body, 0, 1.6, 0),
+    box(1.1, 1.0, 1.3, body, 0, 1.6, 2.1),
+    box(0.7, 0.6, 0.5, dark, 0, 1.4, 2.9),
+    horn(-0.35, 2.3, 2.5, 0.14, 0.9), horn(0.35, 2.3, 2.5, 0.14, 0.9), horn(0, 1.85, 3.1, 0.12, 0.5),
+    box(0.12, 0.14, 0.12, 0x111111, -0.56, 1.8, 2.4), box(0.12, 0.14, 0.12, 0x111111, 0.56, 1.8, 2.4));
+  const icon = emojiSprite('🍓', 1.4); icon.position.y = 4.2; icon.visible = false;
+  g.add(icon);
+  g.userData = { legs, saddle, icon };
+  return g;
+}
+
+export function animateDino(g, t, moving) {
+  const s = moving ? Math.sin(t * 9) * 0.5 : 0;
+  g.userData.legs.forEach((l, i) => { l.rotation.x = (i === 0 || i === 3) ? s : -s; });
+}
+
+export function makeRobot(color) {
+  const g = new THREE.Group();
+  const eye = box(0.42, 0.12, 0.05, mat(0x00e5ff, { emissive: 0x00a5c0 }), 0, 0.72, 0.26);
+  g.add(box(0.6, 0.55, 0.5, 0xdfe6e9, 0, 0.3, 0),
+    box(0.62, 0.12, 0.52, color, 0, 0.3, 0),
+    box(0.5, 0.4, 0.5, 0xb2bec3, 0, 0.75, 0), eye,
+    box(0.05, 0.3, 0.05, 0x636e72, 0, 1.1, 0), box(0.14, 0.14, 0.14, 0xff5252, 0, 1.3, 0),
+    box(0.14, 0.4, 0.14, 0x636e72, -0.42, 0.3, 0.08), box(0.14, 0.4, 0.14, 0x636e72, 0.42, 0.3, 0.08));
+  return g;
+}
+
+export function makeGiantRobot() {
+  const g = new THREE.Group();
+  const eyeMat = mat(0x222831, { emissive: 0x000000 });
+  const steel = 0x7f8fa6, rust = 0x9c6b4a;
+  g.add(box(5, 6, 3.5, steel, 0, 4.2, 0), box(3.4, 1.2, 3.7, rust, 0, 3.2, 0),
+    box(3, 2.6, 3, steel, 0, 8.6, 0),
+    box(0.7, 0.5, 0.1, eyeMat, -0.7, 8.9, 1.53), box(0.7, 0.5, 0.1, eyeMat, 0.7, 8.9, 1.53),
+    box(0.3, 1.4, 0.3, rust, 0, 10.6, 0),
+    box(1.4, 5, 1.6, steel, -3.3, 4.4, 0.3), box(1.4, 5, 1.6, steel, 3.3, 4.4, 0.3),
+    box(1.8, 1.6, 5, steel, -1.4, 0.9, 3), box(1.8, 1.6, 5, steel, 1.4, 0.9, 3),
+    box(2, 1.9, 1.4, rust, -1.4, 1.1, 5.8), box(2, 1.9, 1.4, rust, 1.4, 1.1, 5.8));
+  g.userData.eyeMat = eyeMat;
+  return g;
+}
+
+export function makeGear() {
+  const g = new THREE.Group();
+  const gold = mat(0xffc93c, { emissive: 0x5a3d00 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.15, 5, 8), gold);
+  g.add(ring);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const t = box(0.2, 0.2, 0.22, gold, Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0);
+    t.rotation.z = a; g.add(t);
+  }
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 14, 6, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.28, depthWrite: false }));
+  beam.position.y = 7;
+  const wrap = new THREE.Group(); wrap.add(g, beam);
+  wrap.userData.spin = g;
+  return wrap;
+}
+
+export function makeBush() {
+  const g = new THREE.Group();
+  const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0, 0), mat(0x2e8b57));
+  leaf.position.y = 0.7; leaf.scale.y = 0.8;
+  const berries = new THREE.Group();
+  [[0.6, 1.0, 0.5], [-0.5, 1.2, 0.4], [0.1, 1.45, -0.2], [-0.2, 0.8, 0.85], [0.7, 0.9, -0.4]].forEach(([x, y, z]) => {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), mat(0xff3b5c, { emissive: 0x550011 }));
+    b.position.set(x, y, z); berries.add(b);
+  });
+  const icon = emojiSprite('🍓', 1.3); icon.position.y = 2.6; berries.add(icon);
+  g.add(leaf, berries);
+  g.userData.berries = berries;
+  return g;
+}
+
+export function makeBench() {
+  const g = new THREE.Group();
+  g.add(box(3, 0.25, 1.6, 0x8d6e63, 0, 1.0, 0),
+    box(0.25, 1, 0.25, 0x5d4037, -1.3, 0.5, -0.6), box(0.25, 1, 0.25, 0x5d4037, 1.3, 0.5, -0.6),
+    box(0.25, 1, 0.25, 0x5d4037, -1.3, 0.5, 0.6), box(0.25, 1, 0.25, 0x5d4037, 1.3, 0.5, 0.6),
+    box(0.6, 0.5, 0.5, 0xb2bec3, -0.6, 1.4, 0), box(0.3, 0.3, 0.9, 0xe17055, 0.6, 1.3, 0));
+  const icon = emojiSprite('🔧', 1.8); icon.position.y = 3.2; g.add(icon);
+  return g;
+}
+
+export function makeShip() {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.CapsuleGeometry(1.6, 4.5, 3, 8), mat(0xecf0f1));
+  hull.rotation.z = Math.PI / 2 - 0.25; hull.position.y = 1.6;
+  const nose = cone(1.5, 2.2, 0xe74c3c, 4.0, 2.65, 0, 8); nose.rotation.z = -Math.PI / 2 - 0.25;
+  g.add(hull, nose, box(0.3, 2.2, 2.6, 0xe74c3c, -3.0, 2.0, 0), box(1.2, 0.9, 0.2, 0x74b9ff, 1.2, 2.4, 1.5));
+  return g;
+}
+
+export function makePanel() {
+  const g = new THREE.Group();
+  const screen = box(0.9, 0.6, 0.1, mat(0xff5252, { emissive: 0x880000 }), 0, 1.75, 0.3);
+  g.add(box(1.2, 1.4, 0.6, 0x57606f, 0, 0.7, 0), box(1.3, 0.9, 0.5, 0x2f3542, 0, 1.75, 0), screen);
+  const icon = emojiSprite('🤖', 1.5); icon.position.y = 3.3; g.add(icon);
+  g.userData = { screen: screen.material, icon };
+  return g;
+}
+
+export function makePlate() {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.3, 10), mat(0xffa502, { emissive: 0x000000 }));
+  top.position.y = 0.2;
+  const icon = emojiSprite('🦕', 1.8); icon.position.y = 2.6;
+  g.add(top, icon);
+  g.userData = { top, icon };
+  return g;
+}
+
+export function makeCore() {
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.9, 0), mat(0x18dcff, { emissive: 0x0077aa }));
+  gem.position.y = 2;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 30, 6, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x7efff5, transparent: true, opacity: 0.3, depthWrite: false }));
+  beam.position.y = 15;
+  g.add(gem, beam, box(1.6, 0.8, 1.6, 0x57606f, 0, 0.4, 0));
+  g.userData.gem = gem;
+  return g;
+}

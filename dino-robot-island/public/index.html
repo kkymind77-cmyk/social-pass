@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<title>공룡섬 로봇 탐험대</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; touch-action: none; overscroll-behavior: none; }
+  canvas { display: block; position: fixed; inset: 0; }
+  .hidden { display: none !important; }
+
+  #join { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: linear-gradient(#6ec6ff, #b8f0c0); padding: 16px; }
+  #join .card { background: #fff; border-radius: 24px; padding: 22px 26px; width: min(420px, 100%); text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+  #join h1 { margin: 0 0 4px; font-size: 26px; }
+  #join .big { font-size: 46px; }
+  #join input { width: 100%; font-size: 22px; padding: 10px 14px; border-radius: 14px; border: 3px solid #cfd8dc; text-align: center; margin: 12px 0; user-select: text; -webkit-user-select: text; }
+  #colors { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+  #colors button { width: 44px; height: 44px; border-radius: 50%; border: 4px solid transparent; padding: 0; }
+  #colors button.on { border-color: #222; transform: scale(1.15); }
+  #go { width: 100%; font-size: 26px; font-weight: 800; padding: 14px; border: 0; border-radius: 16px; background: #ff7043; color: #fff; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #chips { position: absolute; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 6px; }
+  .chip { pointer-events: auto; background: rgba(255,255,255,.88); border-radius: 999px; padding: 5px 13px; font-size: 19px; font-weight: 800; border: 3px solid transparent; white-space: nowrap; }
+  .chip.sel { border-color: #ff7043; }
+  .chip.done { background: rgba(200,255,200,.92); }
+  #hint { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.55); color: #fff; border-radius: 18px; padding: 6px 16px; text-align: center; max-width: 56vw; }
+  #hint .ico { font-size: 28px; line-height: 1.2; }
+  #hint .txt { font-size: 14px; opacity: .95; }
+  #toast { position: absolute; top: 28%; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.95); border-radius: 18px; padding: 10px 20px; font-size: 20px; font-weight: 800; opacity: 0; transition: opacity .3s; text-align: center; }
+  #toast.show { opacity: 1; }
+  #win { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; text-shadow: 0 3px 10px rgba(0,0,0,.6); font-weight: 900; text-align: center; }
+  #win .a { font-size: 64px; } #win .b { font-size: 30px; }
+
+  #stickBase { position: absolute; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.25); border: 3px solid rgba(255,255,255,.6); left: 28px; bottom: 28px; }
+  #stickKnob { position: absolute; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.85); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .btn { pointer-events: auto; position: absolute; border-radius: 50%; border: 4px solid rgba(255,255,255,.8); color: #fff; display: flex; align-items: center; justify-content: center; }
+  #actBtn { right: max(18px, env(safe-area-inset-right)); bottom: 96px; width: 96px; height: 96px; font-size: 46px; background: rgba(255,112,67,.85); }
+  #jumpBtn { right: 122px; bottom: 26px; width: 74px; height: 74px; font-size: 32px; background: rgba(52,152,219,.8); }
+  .btn:active { transform: scale(.92); }
+
+  #hostPanel { position: fixed; right: 14px; top: 14px; z-index: 6; background: rgba(255,255,255,.93); border-radius: 18px; padding: 14px; width: 230px; text-align: center; }
+  #hostPanel img { width: 100%; }
+  #hostPanel .url { font-weight: 800; font-size: 15px; word-break: break-all; }
+  #hostPanel ul { list-style: none; padding: 0; margin: 10px 0; text-align: left; font-size: 16px; font-weight: 700; }
+  #hostPanel .prog { font-size: 22px; letter-spacing: 2px; }
+  #hostPanel button { margin-top: 8px; border: 0; background: #eceff1; border-radius: 10px; padding: 6px 12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="join" class="hidden">
+  <div class="card">
+    <div class="big">🦕🤖</div>
+    <h1>공룡섬 로봇 탐험대</h1>
+    <input id="name" maxlength="8" placeholder="이름" autocomplete="off">
+    <div id="colors"></div>
+    <button id="go">출발! 🚀</button>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="chips">
+    <div class="chip" id="chipDino"></div>
+    <div class="chip" id="chipRobot"></div>
+  </div>
+  <div id="hint"><div class="ico"></div><div class="txt"></div></div>
+  <div id="toast"></div>
+  <div id="win" class="hidden"><div class="a">🎉🤖🦕🎉</div><div class="b">거대 로봇의 심장을 찾았다!<br>1단계 성공!</div></div>
+  <div id="pad">
+    <div id="stickBase"><div id="stickKnob"></div></div>
+    <div class="btn" id="jumpBtn">⬆️</div>
+    <div class="btn" id="actBtn">👋</div>
+  </div>
+</div>
+
+<div id="hostPanel" class="hidden">
+  <img src="/qr.svg" alt="접속 QR">
+  <div class="url" id="hostUrl"></div>
+  <ul id="hostPlayers"></ul>
+  <div class="prog" id="hostProg"></div>
+  <button id="resetBtn">처음부터 다시 하기</button>
+</div>
+
+<script type="module" src="/js/game.js"></script>
+</body>
+</html>

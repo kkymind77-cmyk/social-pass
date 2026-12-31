@@ -1,0 +1,15 @@
+{
+  "name": "dino-robot-island",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "공룡섬 로봇 탐험대 - PC가 서버, 모바일 브라우저로 접속하는 가족용 3D 협동 게임",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}
