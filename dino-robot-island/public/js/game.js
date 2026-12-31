@@ -11,14 +11,39 @@ const groundY = (x, z) => Math.max(W.height(x, z), -0.7);
 // ---------- 화면 ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-document.body.prepend(renderer.domElement);
+$('#stage').prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fd3ff);
 scene.fog = new THREE.Fog(0x8fd3ff, 110, 300);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 500);
+// 휴대폰을 세로로 들고 있으면 게임 화면을 90도 돌려서 항상 가로로 보여준다
+const stage = { w: innerWidth, h: innerHeight, rot: false };
+const coarse = matchMedia('(pointer: coarse)').matches;
 function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  stage.rot = !HOST && coarse && innerHeight > innerWidth;
+  stage.w = stage.rot ? innerHeight : innerWidth; stage.h = stage.rot ? innerWidth : innerHeight;
+  const el = $('#stage');
+  el.style.width = `${stage.w}px`; el.style.height = `${stage.h}px`;
+  el.style.transform = stage.rot ? `translateX(${innerWidth}px) rotate(90deg)` : 'none';
+  renderer.setSize(stage.w, stage.h);
+  camera.aspect = stage.w / stage.h; camera.updateProjectionMatrix();
+}
+// 화면 터치 위치를 (돌아간) 게임 화면 좌표로 바꾼다
+const toStage = e => (stage.rot ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+// 전체 화면으로 바꾸고, 되는 기기(안드로이드 크롬 등)에서는 가로 고정도 건다.
+// 안 되는 기기(아이폰 등)는 위의 화면 돌리기가 대신한다.
+const canFullscreen = !!document.documentElement.requestFullscreen;
+function enterFullscreen() {
+  if (!canFullscreen) return;
+  try {
+    Promise.resolve(document.documentElement.requestFullscreen({ navigationUI: 'hide' }))
+      .then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  } catch { /* 지원하지 않는 기기 */ }
+}
+function leaveFullscreen() {
+  try { screen.orientation?.unlock?.(); } catch { /* 고정한 적 없음 */ }
+  if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+  return Promise.resolve();
 }
 addEventListener('resize', resize); resize();
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a6a, 2.0));
@@ -191,13 +216,13 @@ function dinoView(d) {
 }
 
 // ---------- 네트워크 ----------
-let ws = null, profile = null;
+let ws = null, profile = null, leaving = false;
 const sendMsg = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
   ws.onopen = () => sendMsg(HOST ? { t: 'hello', host: true } : { t: 'hello', ...profile });
-  ws.onclose = () => setTimeout(connect, 1500);
+  ws.onclose = () => { if (!leaving) setTimeout(connect, 1500); };
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.t === 'welcome') { me.sid = m.sid; if (m.sid) { me.x = m.x; me.z = m.z; me.y = groundY(me.x, me.z); me.riding = 0; } }
@@ -262,18 +287,20 @@ function setupControls() {
   let stickId = null, sx = 0, sy = 0, lookId = null, lx = 0;
   const surface = renderer.domElement;
   surface.addEventListener('pointerdown', e => {
-    if (e.clientX < innerWidth * 0.45 && stickId === null) {
-      stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
+    const q = toStage(e);
+    if (q.x < stage.w * 0.45 && stickId === null) {
+      stickId = e.pointerId; sx = q.x; sy = q.y;
       base.style.left = `${sx - 60}px`; base.style.top = `${sy - 60}px`; base.style.bottom = 'auto';
-    } else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; }
+    } else if (lookId === null) { lookId = e.pointerId; lx = q.x; }
   });
   addEventListener('pointermove', e => {
+    const q = toStage(e);
     if (e.pointerId === stickId) {
-      let dx = e.clientX - sx, dy = e.clientY - sy; const len = Math.hypot(dx, dy), max = 50;
+      let dx = q.x - sx, dy = q.y - sy; const len = Math.hypot(dx, dy), max = 50;
       if (len > max) { dx *= max / len; dy *= max / len; }
       input.jx = dx / max; input.jy = -dy / max;
       knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    } else if (e.pointerId === lookId) { camYaw -= (e.clientX - lx) * 0.007; lx = e.clientX; }
+    } else if (e.pointerId === lookId) { camYaw -= (q.x - lx) * 0.007; lx = q.x; }
   });
   const end = e => {
     if (e.pointerId === stickId) { stickId = null; input.jx = input.jy = 0; knob.style.transform = 'translate(-50%, -50%)'; }
@@ -292,6 +319,23 @@ function setupControls() {
   });
   addEventListener('keyup', e => input.keys.delete(e.code));
   addEventListener('contextmenu', e => e.preventDefault());
+  // 전체 화면 켜고 끄기
+  const fs = $('#fsBtn');
+  if (!canFullscreen) fs.classList.add('hidden');
+  fs.addEventListener('pointerdown', e => { e.preventDefault(); if (document.fullscreenElement) leaveFullscreen(); else enterFullscreen(); });
+  // 나가기: 실수로 눌리지 않게 두 번 눌러야 나간다
+  const ex = $('#exitBtn'); let sureTimer = null;
+  ex.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!ex.classList.contains('sure')) {
+      ex.classList.add('sure'); ex.textContent = '🚪 한 번 더 누르면 나가요';
+      sureTimer = setTimeout(() => { ex.classList.remove('sure'); ex.textContent = '🚪'; }, 3000);
+      return;
+    }
+    clearTimeout(sureTimer);
+    leaving = true; if (ws) ws.close();
+    leaveFullscreen().then(() => location.reload()); // 이름·색 고르는 첫 화면으로
+  });
 }
 
 // 지금 버튼을 누르면 무슨 일이 일어날지 결정한다
@@ -616,6 +660,7 @@ function startGame() {
   $('#join').classList.add('hidden'); $('#hud').classList.remove('hidden');
   try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* 소리 없이 진행 */ }
   setupControls(); connect();
+  if (coarse) enterFullscreen(); // 휴대폰은 시작하면서 바로 전체 화면
 }
 
 if (HOST) {

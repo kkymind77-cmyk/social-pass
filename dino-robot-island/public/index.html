@@ -8,7 +8,8 @@
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd3ff; font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; touch-action: none; overscroll-behavior: none; }
-  canvas { display: block; position: fixed; inset: 0; }
+  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: top left; overflow: hidden; }
+  canvas { display: block; position: absolute; inset: 0; }
   .hidden { display: none !important; }
 
   #join { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: linear-gradient(#6ec6ff, #b8f0c0); padding: 16px; }
@@ -21,7 +22,7 @@
   #colors button.on { border-color: #222; transform: scale(1.15); }
   #go { width: 100%; font-size: 26px; font-weight: 800; padding: 14px; border: 0; border-radius: 16px; background: #ff7043; color: #fff; }
 
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
   #chips { position: absolute; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 6px; }
   .chip { pointer-events: auto; background: rgba(255,255,255,.88); border-radius: 999px; padding: 5px 13px; font-size: 19px; font-weight: 800; border: 3px solid transparent; white-space: nowrap; }
   .chip.sel { border-color: #ff7043; }
@@ -45,6 +46,9 @@
   #actBtn { right: max(18px, env(safe-area-inset-right)); bottom: 96px; width: 96px; height: 96px; font-size: 46px; background: rgba(255,112,67,.85); }
   #jumpBtn { right: 122px; bottom: 26px; width: 74px; height: 74px; font-size: 32px; background: rgba(52,152,219,.8); }
   .btn:active { transform: scale(.92); }
+  #sysBtns { position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
+  #sysBtns div { height: 38px; min-width: 38px; padding: 0 9px; border-radius: 19px; background: rgba(0,0,0,.38); color: #fff; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  #sysBtns div.sure { background: #e53935; font-size: 15px; }
 
   #hostPanel { position: fixed; right: 14px; top: 14px; z-index: 6; background: rgba(255,255,255,.93); border-radius: 18px; padding: 14px; width: 230px; text-align: center; }
   #hostPanel img { width: 100%; }
@@ -65,6 +69,7 @@
   </div>
 </div>
 
+<div id="stage">
 <div id="hud" class="hidden">
   <div id="chips">
     <div class="chip" id="chipDino"></div>
@@ -79,7 +84,9 @@
     <div id="stickBase"><div id="stickKnob"></div></div>
     <div class="btn" id="jumpBtn">⬆️</div>
     <div class="btn" id="actBtn">👋</div>
+    <div id="sysBtns"><div id="fsBtn">⛶</div><div id="exitBtn">🚪</div></div>
   </div>
+</div>
 </div>
 
 <div id="hostPanel" class="hidden">
