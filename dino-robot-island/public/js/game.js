@@ -268,7 +268,7 @@ const me = { sid: 0, x: W.CAMP.x, y: 2, z: W.CAMP.z, vy: 0, ry: Math.PI, moving:
 let world = { rock: W.ROCK_HP, gate: false, core: false, plate: false, c2: false, c3: false };
 let net = { players: [], dinos: [], rogues: [], gifts: [], en: [], def: { on: 0, w: 0, hp: 100, lv: 1, left: 0, dn: [], ez: 0 }, giant: { x: 0, z: 0, r: 0, a: 0, p: 0, m: 0 }, rex: { x: W.NEST.x, z: W.NEST.z, r: -2.2, s: 'sleep', c: 0 } };
 let daily = { day: 0, missions: [], done: false, trophies: 0 };
-let hurtFlash = 0, win2Until = 0, win4Until = 0, lastFlap = 0, shopOpen = false, hostMap = false, hostTool = '', punchT = -9, giantStand = 0;
+let overUntil = 0, hurtFlash = 0, win2Until = 0, win4Until = 0, lastFlap = 0, shopOpen = false, hostMap = false, hostTool = '', punchT = -9, giantStand = 0;
 const playerViews = new Map(); // sid -> { g, robot, tx,ty,tz,tr, data }
 const dinoViews = new Map();
 let camYaw = 0, track = 'dino', winUntil = 0, lastSmash = 0, gateOpenAmt = 0, noBanner = 0, giantAwake = 0;
@@ -355,7 +355,11 @@ function onFx(m) {
     case 'defStart': toast(`🔔 로봇 군단이 몰려온다! 탐험선을 지켜라 (${m.lv}단계)`); jingle([392, 392, 523, 392, 523]); break;
     case 'wave': toast(m.n === W.DEF_WAVES ? '👾 마지막 물결! 대장 로봇이 온다!' : `👾 ${m.n}번째 물결!`); beep(196, 0.4, 'sawtooth'); break;
     case 'defWin': toast(`🏆 탐험선을 지켰다! 모두 ⭐ +${m.v}`); jingle([523, 659, 784, 1047, 1319, 1568]); break;
-    case 'defLose': toast('💥 탐험선이 멈췄어… 시설을 더 짓고 다시 도전!'); beep(150, 0.6, 'sawtooth'); break;
+    case 'gameOver':
+      beep(150, 0.6, 'sawtooth'); beep(110, 0.9, 'sawtooth'); overUntil = performance.now() + 7000; shopOpen = false; $('#shop').classList.add('hidden');
+      $('#overTxt').innerHTML = `탐험선이 부서졌어…<br><b>${m.lv}단계</b>에서 끝! 막아낸 밤 ${m.lv - 1}번<br>🏆 최고 기록: ${m.best}번<br><small>처음부터 다시 시작해요</small>`;
+      if (!HOST) { me.x = W.CAMP.x; me.z = W.CAMP.z; me.y = groundY(me.x, me.z) + 4; me.vy = 0; me.kx = me.kz = 0; }
+      break;
     case 'boom': beep(140, 0.15, 'square'); burst(m.x, y + 1.5, m.z, 0xffa726, m.ek === 4 ? 60 : 16, m.ek === 4 ? 14 : 7); burst(m.x, y + 1.5, m.z, 0x9e9e9e, 8, 5); break;
     case 'shot': {
       const fy = m.y === null ? y + 1.9 : m.y + 1.4;
@@ -868,10 +872,11 @@ function updateHud(dt, t) {
   $('#chipCore').textContent = `💎 ${[world.core, world.c2, world.c3, world.c4].filter(Boolean).length}/4`;
   $('#chipStar').textContent = `⭐ ${me.wallet}`;
   const dl = world.dl ?? -1;
-  $('#chipTime').textContent = net.def.on ? '🌙 전투 중' : dl > 0 ? `☀️ ${Math.floor(dl / 60)}:${String(dl % 60).padStart(2, '0')}` : world.night ? '🌙 밤' : '☀️ 낮';
+  $('#chipTime').textContent = net.def.on ? `🌙 ${net.def.lv}단계 전투` : dl > 0 ? `☀️ ${Math.floor(dl / 60)}:${String(dl % 60).padStart(2, '0')}` : world.night ? '🌙 밤' : '☀️ 낮';
   $('#chipTime').classList.toggle('sel', dl > 0 && dl <= 30);
   $('#meHp').style.width = `${me.hp}%`; $('#meHp').style.background = me.hp > 50 ? '#4caf50' : me.hp > 25 ? '#ffb300' : '#f44336';
   $('#meHpTxt').textContent = `❤️ ${Math.round(W.maxHp(me.up) * me.hp / 100)}  ⚔️${me.up.atk} ⚡${me.up.rate}`;
+  $('#over').classList.toggle('hidden', performance.now() > overUntil);
   $('#hurt').style.opacity = performance.now() < hurtFlash ? 0.35 : 0;
   const upOpen = me.upPts > 0; $('#upPanel').classList.toggle('hidden', !upOpen);
   if (upOpen) {
@@ -908,6 +913,8 @@ function updateHostPanel(dt) {
   if (!net.players.length) $('#hostPlayers').innerHTML = '<li>QR을 찍고 들어와요!</li>';
   $('#hostProg').textContent = `${world.core ? '💎' : '❔'} ${world.c2 ? '🔷' : '❔'} ${world.c3 ? '🔶' : '❔'} ${world.c4 ? '🔮' : '❔'} ${world.night ? '🌙' : '☀️'}`;
   if (net.def.on) $('#hostProg').textContent += `\n🚀 ${net.def.hp} · 물결 ${net.def.w}/${W.DEF_WAVES} · 👾 ${net.def.left}`;
+  $('#over').classList.toggle('hidden', performance.now() > overUntil);
+  $('#hostProg').textContent += `\n👾 ${net.def.lv}단계 · 🏆 최고 ${net.def.best || 0}번`;
   $('#toolEasy').classList.toggle('on', !!net.def.ez); $('#toolAuto').classList.toggle('on', !!world.aa);
   if (!net.def.on && (world.dl ?? -1) >= 0) $('#hostProg').textContent += `\n☀️ 밤까지 ${Math.floor(world.dl / 60)}:${String(world.dl % 60).padStart(2, '0')}`;
   $('#hostMissions').innerHTML = missionsHtml(true);

@@ -118,7 +118,7 @@ function snapshot() {
       d: s.riding, b: s.prof.robot ? 1 : 0, k: s.prof.dino ? 1 : 0, p: s.prof.parts.length, h: s.prof.hat, g: s.giant || 0, q: Math.max(0, Math.round((s.hp ?? 100) / W.maxHp(s.prof.up) * 100)),
     })),
     gifts: gifts.map(g => ({ i: g.id, x: g.x, z: g.z, k: g.k })),
-    def: { on: def.on ? 1 : 0, w: def.wave, hp: Math.max(0, Math.round(def.hp)), lv: save.defLevel || 1, left: def.enemies.length + def.queue.length, dn: [...def.down.keys()], ez: def.easy ? 1 : 0, nx: def.waveAt ? Math.max(0, Math.ceil((def.waveAt - Date.now()) / 1000)) : 0 },
+    def: { on: def.on ? 1 : 0, w: def.wave, hp: Math.max(0, Math.round(def.hp)), lv: save.defLevel || 1, best: save.best || 0, left: def.enemies.length + def.queue.length, dn: [...def.down.keys()], ez: def.easy ? 1 : 0, nx: def.waveAt ? Math.max(0, Math.ceil((def.waveAt - Date.now()) / 1000)) : 0 },
     en: def.enemies.map(e => ({ i: e.id, k: e.k, x: +e.x.toFixed(1), z: +e.z.toFixed(1), r: +e.ry.toFixed(2), h: e.hp, m: e.mh })),
     giant: { x: +giant.x.toFixed(2), z: +giant.z.toFixed(2), r: +giant.ry.toFixed(2), a: giantActive() ? 1 : 0, p: giant.pilot, m: giant.arm },
     dinos: dinos.map(d => {
@@ -250,8 +250,19 @@ function endDefense(win) {
     save.defLevel = L + 1;
     for (const s of players()) earn(s, prize);
     broadcast({ t: 'fx', k: 'defWin', lv: L, v: prize });
-  } else broadcast({ t: 'fx', k: 'defLose' });
+  } else if (win === false) gameOver();
   persist();
+}
+// 탐험선을 지키지 못하면 게임 오버: 기록을 남기고 새 판을 시작한다
+// (이번 판의 단계, 강화, 지은 시설, 별 조각은 사라지고 공룡·로봇·코어·모자는 남는다)
+function gameOver() {
+  const lv = save.defLevel || 1;
+  save.best = Math.max(save.best || 0, lv - 1);
+  save.defLevel = 1; save.builds = []; gifts = [];
+  for (const p of Object.values(save.players)) { p.up = { atk: 0, hp: 0, rate: 0 }; p.upPts = 0; p.wallet = 0; }
+  for (const s of players()) { s.hp = W.maxHp(s.prof.up); sendMe(s); }
+  broadcast({ t: 'fx', k: 'gameOver', lv, best: save.best });
+  broadcast(buildsMsg());
 }
 function hurtEnemy(e, n, by) {
   if (e.hp <= 0) return;
@@ -376,7 +387,7 @@ function onHost(m) {
   else if (m.a === 'zap' && def.on) { // 번개: 모든 적에게 3
     broadcast({ t: 'fx', k: 'zap' });
     for (const e of [...def.enemies]) hurtEnemy(e, 3);
-  } else if (m.a === 'stopDef' && def.on) endDefense(false);
+  } else if (m.a === 'stopDef' && def.on) endDefense(null); // 섬지기가 그만두게 하면 게임 오버 없이 끝난다
 }
 
 function onBuild(s, m) {

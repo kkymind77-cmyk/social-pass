@@ -63,6 +63,9 @@
   #upPanel .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
   #upPanel .item { min-width: 104px; font-size: 34px; padding: 8px 6px; }
   #upPanel .item b { display: block; font-size: 15px; } #upPanel .item i { display: block; font-size: 10px; font-style: normal; color: #607d8b; white-space: normal; }
+  #over { position: absolute; inset: 0; background: rgba(10,0,20,.82); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; z-index: 20; pointer-events: none; }
+  #over.hidden { display: none; }
+  #over h1 { font-size: 44px; margin: 0 0 8px; color: #ff5252; letter-spacing: 3px; } #over p { font-size: 17px; line-height: 1.6; margin: 0; } #over b { color: #ffd54f; font-size: 22px; }
   #defBar { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(20,20,40,.75); color: #fff; border-radius: 12px; padding: 4px 10px; text-align: center; font-size: 12px; white-space: nowrap; }
   #defHpBox { width: 180px; height: 8px; background: #555; border-radius: 4px; overflow: hidden; margin: 2px auto 3px; }
   #defHp { height: 100%; background: #ff5252; width: 100%; }
@@ -92,6 +95,7 @@
 </div>
 
 <div id="stage">
+<div id="over" class="hidden"><div><h1>GAME OVER</h1><p id="overTxt"></p></div></div>
 <div id="hud" class="hidden">
   <div id="chips">
     <div class="chip" id="chipDino"></div>
