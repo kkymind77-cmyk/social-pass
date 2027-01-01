@@ -22,7 +22,7 @@ async function loadAsset(name) {
     lib[name] = { scene: gltf.scene, clips: gltf.animations };
   } catch (e) { console.warn('모델을 불러오지 못했어요:', name, e); }
 }
-await Promise.all(['Kid', 'Knight', 'Robot', 'Dragon', 'T_Rex', 'Triceratops', 'Stegosaurus', 'Tree2', 'Tree3', 'Tree4', 'Bush1', 'Rock2', 'Rock3', 'Ship', 'Tent', 'Torch', 'Turret', 'TurretBase'].map(loadAsset));
+await Promise.all(['Kid', 'Knight', 'Velociraptor', 'Robot', 'Dragon', 'T_Rex', 'Triceratops', 'Stegosaurus', 'Tree2', 'Tree3', 'Tree4', 'Bush1', 'Rock2', 'Rock3', 'Ship', 'Tent', 'Torch', 'Turret', 'TurretBase'].map(loadAsset));
 if (lib.Ship) {
   try {
     const tex = await new THREE.TextureLoader().loadAsync('/assets/Ship.png'); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
@@ -641,4 +641,14 @@ export function upgradeGiant(g) {
   const wing = sx => { const w = box(5.5, 0.4, 2.2, blue, sx * 4.6, 11.6, -3.2); w.rotation.z = sx * 0.55; w.rotation.y = -sx * 0.3; return w; };
   p.add(wing(-1), wing(1), box(0.5, 6, 4.2, red, -6.6, 7, 0.8), box(0.3, 2.6, 2.6, gold, -6.95, 7.4, 0.8));
   g.add(p); g.userData.armorParts = p;
+}
+
+// 펫: 주인 색 목도리를 한 아기 랩터
+export function makePet(color) {
+  const a = asset('Velociraptor', { len: 1.9, tint: { LightBrown: 0xffcc80, Brown: 0x26a69a, Black: 0x263238 } });
+  const g = a || new THREE.Group();
+  if (!a) g.add(box(0.5, 0.5, 1.1, 0x26a69a, 0, 0.6, 0), box(0.4, 0.4, 0.5, 0x26a69a, 0, 1.0, 0.6));
+  const h = new THREE.Box3().setFromObject(g).max.y;
+  g.add(box(0.3, 0.1, 0.3, color, 0, h * 0.74, 0.5));
+  return g;
 }

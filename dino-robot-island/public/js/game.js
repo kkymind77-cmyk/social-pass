@@ -277,11 +277,11 @@ function playerView(p) {
   let v = playerViews.get(p.i);
   const armor = (world.pk || []).includes('armor');
   if (!v || v.name !== p.n || v.color !== p.c || v.hat !== (p.h || 0) || v.armor !== armor) {
-    if (v) { scene.remove(v.g); scene.remove(v.robot); }
-    v = { armor, g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0, armor), robot: M.makeRobot(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
-    v.g.position.set(p.x, p.y, p.z); v.robot.position.set(p.x, p.y, p.z); v.robot.visible = false;
+    if (v) { scene.remove(v.g); scene.remove(v.robot); scene.remove(v.pet); }
+    v = { armor, g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0, armor), robot: M.makeRobot(W.COLORS[p.c]), pet: M.makePet(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
+    v.g.position.set(p.x, p.y, p.z); v.robot.position.set(p.x, p.y, p.z); v.robot.visible = false; v.pet.position.set(p.x - 1.5, p.y, p.z - 1.5);
     v.bar = M.hpBar(1.3); v.bar.position.y = 2.55; v.g.add(v.bar);
-    scene.add(v.g, v.robot); playerViews.set(p.i, v);
+    scene.add(v.g, v.robot, v.pet); playerViews.set(p.i, v);
   }
   return v;
 }
@@ -327,7 +327,7 @@ function onState(m) {
     if (!seat && me.seat) { me.x += Math.cos(me.ry) * 6; me.z -= Math.sin(me.ry) * 6; } // 내리면 옆으로
     me.seat = seat;
   }
-  for (const [sid, v] of playerViews) if (!m.players.some(p => p.i === sid)) { scene.remove(v.g); scene.remove(v.robot); playerViews.delete(sid); }
+  for (const [sid, v] of playerViews) if (!m.players.some(p => p.i === sid)) { scene.remove(v.g); scene.remove(v.robot); scene.remove(v.pet); playerViews.delete(sid); }
 }
 
 function onFx(m) {
@@ -374,6 +374,8 @@ function onFx(m) {
     case 'bounce': beep(330, 0.1); beep(660, 0.15); break;
     case 'shipHit': beep(90, 0.12, 'square'); burst(m.x + (Math.random() - 0.5) * 4, y + 2, m.z + (Math.random() - 0.5) * 4, 0xff5252, 8, 5); break;
     case 'zap': toast('⚡ 섬지기의 번개!'); beep(1200, 0.3, 'sawtooth'); for (const e of net.en) burst(e.x, W.height(e.x, e.z) + 3, e.z, 0xfff59d, 10, 8); break;
+    case 'upFull': toast(`✨ 강화가 모두 최고 단계! 대신 ⭐ ${m.n}개를 받았어요`); jingle([784, 1047, 1319]); break;
+    case 'petBite': { const pv = playerViews.get(m.by); if (pv) { pv.petBite = performance.now() + 500; pv.pet.rotation.y = Math.atan2(m.x - pv.pet.position.x, m.z - pv.pet.position.z); } burst(m.x, y + 1, m.z, 0xffffff, 6, 4); break; }
     case 'perk': {
       const pk = W.PERKS[m.p];
       bossUntil = performance.now() + 5500; jingle([523, 659, 784, 1047, 1319, 1568, 2093]);
@@ -728,6 +730,15 @@ function updateViews(dt, t) {
     v.bar.visible = net.def.on || (p.q ?? 100) < 100; v.bar.userData.set((p.q ?? 100) / 100);
     if (mine) me.hp = p.q ?? 100;
     // 도우미 로봇이 뒤를 졸졸 따라온다
+    { // 펫은 주인 뒤를 졸졸 따라온다 (하늘이나 거대 로봇 위에서는 잠깐 숨는다)
+      const pp = v.pet.position, gp2 = v.g.position, d = Math.hypot(gp2.x - pp.x, gp2.z - pp.z);
+      v.pet.visible = v.g.visible && Math.abs(gp2.y - W.height(gp2.x, gp2.z)) < 6;
+      if (d > 30) pp.set(gp2.x - 1.5, 0, gp2.z - 1.5);
+      const run = d > 2.4;
+      if (run) { const sp = Math.min(d - 2.2, (d > 7 ? 16 : 8) * dt); pp.x += (gp2.x - pp.x) / d * sp; pp.z += (gp2.z - pp.z) / d * sp; v.pet.rotation.y = Math.atan2(gp2.x - pp.x, gp2.z - pp.z); }
+      pp.y = Math.max(W.height(pp.x, pp.z), 0);
+      if (v.pet.userData.anim) M.pose(v.pet, performance.now() < (v.petBite || 0) ? 'attack' : run ? 'run' : 'idle');
+    }
     v.robot.visible = !!p.b;
     if (p.b) {
       const gp = v.g.position, tx = gp.x - Math.sin(v.g.rotation.y) * 1.6 + Math.cos(v.g.rotation.y) * 1.2, tz = gp.z - Math.cos(v.g.rotation.y) * 1.6 - Math.sin(v.g.rotation.y) * 1.2;
@@ -905,7 +916,7 @@ function updateHud(dt, t) {
   $('#over').classList.toggle('hidden', performance.now() > overUntil);
   $('#bossBanner').classList.toggle('hidden', performance.now() > bossUntil);
   $('#hurt').style.opacity = performance.now() < hurtFlash ? 0.35 : 0;
-  const upOpen = me.upPts > 0; $('#upPanel').classList.toggle('hidden', !upOpen);
+  const upOpen = me.upPts > 0 && Object.keys(W.UPGRADES).some(k => me.up[k] < W.UP_MAX); $('#upPanel').classList.toggle('hidden', !upOpen);
   if (upOpen) {
     $('#upTitle').textContent = `✨ 강화를 골라! (남은 선택 ${me.upPts})`;
     document.querySelectorAll('#upPanel [data-up]').forEach(el => { const k = el.dataset.up, lv = me.up[k]; el.querySelector('small').textContent = lv >= W.UP_MAX ? '최고 단계' : `${lv} → ${lv + 1}단계`; el.classList.toggle('dim', lv >= W.UP_MAX); });

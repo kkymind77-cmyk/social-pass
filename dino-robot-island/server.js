@@ -70,6 +70,12 @@ function broadcast(msg) {
   for (const ws of sessions.keys()) if (ws.readyState === 1) ws.send(data);
 }
 function sendMe(s) {
+  // 강화를 모두 끝까지 올렸으면 남은 선택권은 별 조각 3개씩으로 바꿔 준다
+  const q = s.prof;
+  if (q.upPts > 0 && q.up && Object.keys(W.UPGRADES).every(k => q.up[k] >= W.UP_MAX)) {
+    const n = q.upPts * 3; q.upPts = 0; q.wallet += n;
+    send(s.ws, { t: 'fx', k: 'upFull', n });
+  }
   const p = s.prof;
   send(s.ws, { t: 'me', parts: p.parts, berries: p.berries, berryCount: p.berryCount, robot: p.robot, dino: p.dino, stars: daily().stars[s.pid] || [],
     wallet: p.wallet, hat: p.hat, hats: p.hats, ptero: p.ptero, up: p.up, upPts: p.upPts });
@@ -406,6 +412,11 @@ function tickDefense(dt, now, online) {
     const e = nearestEnemy(b, 15);
     if (e) { b.shotAt = now; shootAt({ x: b.x, z: b.z }, e); }
   }
+  for (const s of online) { // 펫 랩터는 가까이 온 적을 문다
+    if (s.giant || now - (s.petAt || 0) < 1400 || Math.abs(s.y - W.height(s.x, s.z)) > 6) continue;
+    const e = nearestEnemy(s, 6);
+    if (e) { s.petAt = now; broadcast({ t: 'fx', k: 'petBite', by: s.sid, x: e.x, z: e.z }); hurtEnemy(e, 1, s); }
+  }
   for (const s of online) {
     if (!s.prof.robot || now - (s.botShot || 0) < 1500 * 0.85 ** s.prof.up.rate) continue;
     const e = nearestEnemy(s, 11);
@@ -498,7 +509,7 @@ function tickRogues(dt, now, online) {
       if (!perks().guards) continue;
       // 로봇 수비대: 멈춰 둔 로봇이 탐험선 옆 자리로 걸어가 밤에 적을 쏜다
       const post = W.GUARD_POSTS[(r.id - 1) % W.GUARD_POSTS.length];
-      if (dist(r, post) > 1) { turnToward(r, post.x, post.z, 4 * dt); r.x += Math.sin(r.ry) * 5 * dt; r.z += Math.cos(r.ry) * 5 * dt; }
+      if (dist(r, post) > 1) { turnToward(r, post.x, post.z, 4 * dt); r.x += Math.sin(r.ry) * 8 * dt; r.z += Math.cos(r.ry) * 8 * dt; }
       else if (def.on && now - (r.shotAt || 0) > 900) {
         const e = nearestEnemy(r, 18);
         if (e) { r.shotAt = now; r.ry = Math.atan2(e.x - r.x, e.z - r.z); shootAt({ x: r.x, z: r.z }, e); }
