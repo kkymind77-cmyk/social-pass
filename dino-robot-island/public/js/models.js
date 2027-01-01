@@ -346,6 +346,16 @@ export function makeBuild(kind, color) {
         new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.14, 6, 14), mat(color)).rotateX(Math.PI / 2).translateZ(-0.62));
       for (let i = 0; i < 4; i++) g.add(box(0.12, 0.6, 0.12, 0x90a4ae, Math.cos(i * 1.57 + 0.78) * 1.3, 0.3, Math.sin(i * 1.57 + 0.78) * 1.3));
       break;
+    case 'turret': {
+      const head = new THREE.Group(); head.position.y = 1.5;
+      head.add(box(0.9, 0.6, 0.9, color), box(0.22, 0.22, 1.2, 0x37474f, 0, 0, 0.8));
+      g.add(box(1.1, 0.3, 1.1, 0x546e7a, 0, 0.15, 0), box(0.35, 1.0, 0.35, 0x78909c, 0, 0.8, 0), head);
+      g.userData.head = head;
+      break;
+    }
+    case 'goo':
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.12, 10), mat(0x7ed957, { emissive: 0x1b5e20 })).translateY(0.08));
+      break;
     case 'statue':
       g.add(box(1.6, 0.5, 2.2, 0x9e9e9e, 0, 0.25, 0), box(0.8, 0.8, 1.5, 0xbdbdbd, 0, 1.2, 0), box(0.55, 0.6, 0.7, 0xbdbdbd, 0, 1.75, 0.9),
         box(0.25, 0.6, 0.25, 0xbdbdbd, -0.25, 0.75, 0.4), box(0.25, 0.6, 0.25, 0xbdbdbd, 0.25, 0.75, 0.4),
@@ -405,5 +415,33 @@ export function makeCloud(r, plates) {
   beam.position.y = 20;
   g.add(cage, gem, beam);
   g.userData = { plateMeshes, cage, gem, beam };
+  return g;
+}
+
+// 디펜스 모드의 적 로봇: 0 꼬마, 1 돌격, 2 방패, 3 폭탄, 4 대장
+export function makeEnemy(k) {
+  const g = new THREE.Group(), eye = mat(0xff2d2d, { emissive: 0xcc0000 });
+  const body = [0x8d6e63, 0xef6c00, 0x546e7a, 0x212121, 0x4a148c][k];
+  if (k === 3) {
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 6), mat(body)).translateY(1.1), box(0.2, 0.5, 0.2, 0x9e9e9e, 0, 2.1, 0),
+      box(0.3, 0.3, 0.3, mat(0xff5252, { emissive: 0xff0000 }), 0, 2.45, 0), box(0.8, 0.18, 0.1, eye, 0, 1.2, 0.86),
+      box(0.3, 0.4, 0.5, 0x424242, -0.45, 0.2, 0), box(0.3, 0.4, 0.5, 0x424242, 0.45, 0.2, 0));
+  } else {
+    g.add(box(1.3, 1.3, 1.0, body, 0, 1.25, 0), box(1.0, 0.8, 0.9, 0x9e9e9e, 0, 2.3, 0), box(0.8, 0.2, 0.08, eye, 0, 2.35, 0.47),
+      box(0.4, 0.6, 0.6, 0x37474f, -0.4, 0.3, 0), box(0.4, 0.6, 0.6, 0x37474f, 0.4, 0.3, 0),
+      box(0.28, 1.0, 0.28, 0x616161, -0.8, 1.3, 0.1), box(0.28, 1.0, 0.28, 0x616161, 0.8, 1.3, 0.1));
+    if (k === 1) g.add(cone(0.35, 0.9, 0xffca28, 0, 2.3, 0.9, 5).rotateX(Math.PI / 2));
+    if (k === 2) g.add(box(1.9, 2.2, 0.16, 0x90caf9, 0, 1.4, 0.85), box(0.5, 0.5, 0.2, 0x1565c0, 0, 1.5, 0.92));
+    if (k === 4) g.add(cone(0.3, 0.8, 0xffd54f, -0.35, 3.1, 0, 4), cone(0.3, 0.8, 0xffd54f, 0.35, 3.1, 0, 4), box(1.6, 0.3, 1.2, 0xffd54f, 0, 1.9, 0));
+  }
+  g.scale.setScalar([0.75, 0.85, 1, 0.9, 2.3][k]);
+  return g;
+}
+export function makeBell() {
+  const g = new THREE.Group();
+  const bell = cone(0.7, 0.9, 0xffc107, 0, 2.5, 0, 8); bell.material = mat(0xffc107, { emissive: 0x6d4c00 });
+  g.add(box(0.2, 3.2, 0.2, 0x6d4c41, -0.9, 1.6, 0), box(0.2, 3.2, 0.2, 0x6d4c41, 0.9, 1.6, 0), box(2.2, 0.2, 0.3, 0x6d4c41, 0, 3.2, 0), bell);
+  const icon = emojiSprite('🔔', 2); icon.position.y = 4.6; g.add(icon);
+  g.userData = { bell, icon };
   return g;
 }

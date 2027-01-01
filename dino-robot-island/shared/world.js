@@ -169,6 +169,8 @@ export const BUILDS = {
   tent: { icon: '⛺', name: '텐트', cost: 3 },
   tramp: { icon: '🤸', name: '방방', cost: 4 },
   statue: { icon: '🗿', name: '공룡 동상', cost: 5 },
+  turret: { icon: '🔫', name: '포탑', cost: 4 },
+  goo: { icon: '🟢', name: '끈끈이', cost: 2 },
 };
 export const HATS = [
   { icon: '🧢', name: '모자', cost: 0 },
@@ -181,10 +183,35 @@ export const HATS = [
 export const MAX_BUILDS = 150;
 export function canBuildAt(x, z) {
   const p = { x, z };
-  return height(x, z) > 0.6 && dist(p, RUINS) > 38 && dist(p, NEST) > 28 && dist(p, BENCH) > 4;
+  return height(x, z) > 0.6 && dist(p, RUINS) > 38 && dist(p, NEST) > 28 && dist(p, BENCH) > 4 && dist(p, SHIP) > 7 && dist(p, BELL) > 3;
 }
 
 // ---------- 4단계 ----------
 export const GIANT_START = polar(31, RUINS.gap);
 // 거대 로봇 주먹으로만 부술 수 있는 큰 바위 (매일 다시 생긴다)
 export const BOULDERS = scatter(rng(55), 6, p => dist(p, CAMP) > 25 && dist(p, DINO_HOME) > 22 && dist(p, ROGUE_HOME) > 20, 28);
+
+// ---------- 디펜스 모드: 밤의 로봇 군단 ----------
+export const SHIP = { x: CAMP.x - 14, z: CAMP.z + 1 };
+export const BELL = { x: CAMP.x - 5, z: CAMP.z - 5 };
+export const DEF_WAVES = 5;
+export const SHIP_HP = 100;
+// 적 로봇: 꼬마, 돌격, 방패, 폭탄, 대장
+export const ENEMIES = [
+  { name: '꼬마 로봇', hp: 2, speed: 3, hit: 2, size: 0.7 },
+  { name: '돌격 로봇', hp: 2, speed: 6, hit: 2, size: 0.8 },
+  { name: '방패 로봇', hp: 5, speed: 2.5, hit: 3, size: 1 },
+  { name: '폭탄 로봇', hp: 2, speed: 4, hit: 8, size: 0.8 },
+  { name: '대장 로봇', hp: 40, speed: 1.8, hit: 6, size: 2.2 },
+];
+// 군단이 나타나는 자리: 탐험선에서 45쯤 떨어진 땅
+export const DEF_SPAWNS = (() => {
+  const out = [];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2, p = { x: SHIP.x + Math.cos(a) * 46, z: SHIP.z + Math.sin(a) * 46 };
+    let ok = true;
+    for (let k = 0; k <= 8; k++) if (height(SHIP.x + (p.x - SHIP.x) * k / 8, SHIP.z + (p.z - SHIP.z) * k / 8) < 0.5) ok = false;
+    if (ok) out.push(p);
+  }
+  return out;
+})();

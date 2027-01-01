@@ -54,6 +54,9 @@
   .item { min-width: 46px; padding: 3px 4px; border-radius: 12px; background: #eef2f5; font-size: 24px; line-height: 1.1; border: 3px solid transparent; }
   .item small { display: block; font-size: 11px; font-weight: 800; white-space: nowrap; }
   .item.dim { opacity: .4; } .item.on { border-color: #ff7043; }
+  #defBar { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(20,20,40,.75); color: #fff; border-radius: 12px; padding: 4px 10px; text-align: center; font-size: 12px; white-space: nowrap; }
+  #defHpBox { width: 180px; height: 8px; background: #555; border-radius: 4px; overflow: hidden; margin: 2px auto 3px; }
+  #defHp { height: 100%; background: #ff5252; width: 100%; }
   #hostTools { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 8px; }
   #hostPanel #hostTools button { margin: 0; font-size: 22px; padding: 4px 7px; border: 3px solid transparent; }
   #hostPanel #hostTools button.on { border-color: #ff7043; }
@@ -89,6 +92,7 @@
   </div>
   <div id="hint"><div class="ico"></div><div class="txt"></div></div>
   <div id="missions"></div>
+  <div id="defBar" class="hidden"><div id="defHpBox"><div id="defHp"></div></div><b id="defTxt"></b></div>
   <div id="toast"></div>
   <div id="win" class="hidden"><div class="a">🎉🤖🦕🎉</div><div class="b">거대 로봇의 심장을 찾았다!<br>1단계 성공!</div></div>
   <div id="pad">
@@ -112,6 +116,7 @@
     <button id="toolGift">🎁</button><button id="toolMap">🗺️</button><button id="toolMeteor">☄️</button>
     <button data-wx="clear">☀️</button><button data-wx="rain">🌧️</button><button data-wx="snow">❄️</button>
     <button data-time="auto">🔄</button><button data-time="day">🌞</button><button data-time="night">🌙</button>
+    <button id="toolZap">⚡</button><button id="toolEasy">🙂</button>
   </div>
   <button id="resetBtn">처음부터 다시 하기</button>
 </div>
