@@ -120,7 +120,7 @@ function snapshot() {
   return {
     t: 'state',
     players: players().map(s => ({
-      i: s.sid, n: s.prof.name, c: s.prof.color, x: s.x, y: s.y, z: s.z, r: s.ry,
+      i: s.sid, n: s.prof.name, c: s.prof.color, ch: s.prof.ch || 0, x: s.x, y: s.y, z: s.z, r: s.ry,
       d: s.riding, b: s.prof.robot ? 1 : 0, k: s.prof.dino ? 1 : 0, p: s.prof.parts.length, h: s.prof.hat, g: s.giant || 0, q: Math.max(0, Math.round((s.hp ?? 100) / W.maxHp(s.prof.up) * 100)),
     })),
     gifts: gifts.map(g => ({ i: g.id, x: g.x, z: g.z, k: g.k })),
@@ -636,6 +636,7 @@ function onHello(s, m) {
   const prof = save.players[pid] = { ...freshProfile(), ...save.players[pid] };
   prof.name = String(m.name || '').trim().slice(0, 8) || '탐험가';
   prof.color = Math.max(0, Math.min(W.COLORS.length - 1, num(m.color) | 0));
+  prof.ch = Math.max(0, Math.min(2, num(m.ch) | 0)); // 0 어린이, 1 로봇, 2 기사
   s.pid = pid; s.prof = prof; s.sid = nextSid++;
   const a = Math.random() * Math.PI * 2;
   s.x = W.CAMP.x + Math.cos(a) * 3; s.z = W.CAMP.z + Math.sin(a) * 3; s.y = W.height(s.x, s.z); s.ry = Math.PI;
@@ -816,7 +817,7 @@ function resetAll() {
   dinos.forEach(d => { d.owner = null; dinoSpawn(d); });
   for (const s of players()) {
     const old = s.prof;
-    s.prof = save.players[s.pid] = { ...freshProfile(), name: old.name, color: old.color };
+    s.prof = save.players[s.pid] = { ...freshProfile(), name: old.name, color: old.color, ch: old.ch || 0 };
     s.riding = 0; s.giant = 0; s.x = W.CAMP.x; s.z = W.CAMP.z;
     sendMe(s);
   }

@@ -276,9 +276,9 @@ let camYaw = 0, track = 'dino', winUntil = 0, lastSmash = 0, gateOpenAmt = 0, no
 function playerView(p) {
   let v = playerViews.get(p.i);
   const armor = (world.pk || []).includes('armor');
-  if (!v || v.name !== p.n || v.color !== p.c || v.hat !== (p.h || 0) || v.armor !== armor) {
+  if (!v || v.name !== p.n || v.color !== p.c || v.hat !== (p.h || 0) || v.armor !== armor || v.ch !== (p.ch || 0)) {
     if (v) { scene.remove(v.g); scene.remove(v.robot); scene.remove(v.pet); }
-    v = { armor, g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0, armor), robot: M.makeRobot(W.COLORS[p.c]), pet: M.makePet(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
+    v = { armor, ch: p.ch || 0, g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0, armor, p.ch || 0), robot: M.makeRobot(W.COLORS[p.c]), pet: M.makePet(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
     v.g.position.set(p.x, p.y, p.z); v.robot.position.set(p.x, p.y, p.z); v.robot.visible = false; v.pet.position.set(p.x - 1.5, p.y, p.z - 1.5);
     v.bar = M.hpBar(1.3); v.bar.position.y = 2.55; v.g.add(v.bar);
     scene.add(v.g, v.robot, v.pet); playerViews.set(p.i, v);
@@ -1046,7 +1046,7 @@ if (HOST) {
 } else {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('dri-profile')) || {}; } catch { /* 없음 */ }
-  profile = { pid: saved.pid || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, name: saved.name || '', color: saved.color ?? (Math.random() * W.COLORS.length) | 0 };
+  profile = { pid: saved.pid || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, name: saved.name || '', color: saved.color ?? (Math.random() * W.COLORS.length) | 0, ch: saved.ch || 0 };
   $('#join').classList.remove('hidden');
   $('#name').value = profile.name;
   W.COLORS.forEach((c, i) => {
@@ -1055,6 +1055,13 @@ if (HOST) {
     b.classList.toggle('on', i === profile.color);
     b.onclick = () => { profile.color = i; document.querySelectorAll('#colors button').forEach((x, j) => x.classList.toggle('on', j === i)); };
     $('#colors').append(b);
+  });
+  M.CHARS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = `${c.icon}<small>${c.name}</small>`;
+    b.classList.toggle('on', i === profile.ch);
+    b.onclick = () => { profile.ch = i; document.querySelectorAll('#chars button').forEach((x, j) => x.classList.toggle('on', j === i)); };
+    $('#chars').append(b);
   });
   $('#go').onclick = () => {
     profile.name = $('#name').value.trim() || '탐험가';

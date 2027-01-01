@@ -140,11 +140,21 @@ function makeHat(i, color) {
   return g;
 }
 
-export function makePlayer(color, name, hat = 0, armor = false) {
+export const CHARS = [{ icon: '🧒', name: '어린이' }, { icon: '🤖', name: '로봇' }, { icon: '🛡️', name: '기사' }];
+export function makePlayer(color, name, hat = 0, armor = false, ch = 0) {
+  if (ch === 1) { // 로봇 탐험가 (갑옷 보상을 받으면 금빛 장갑)
+    const r = asset('Robot', { h: 2.2, tint: { Main: color, Grey: armor ? 0xffc940 : 0xb0bec5 } });
+    if (r) {
+      const hatG = makeHat(hat, color); hatG.position.y += 0.35; hatG.visible = hat !== 0;
+      const label = labelSprite(name); label.position.y = 3.0;
+      r.add(hatG, label); r.userData.label = label; r.userData.walkClip = 'running'; return r;
+    }
+  }
+  armor = armor || ch === 2;
   const a = (armor && asset('Knight', { h: 2.2, tint: { Armor: 0xffc940, Armor_Dark: 0x546e7a, Skin: 0xf2c49b, Detail: color, Red: color } }))
     || asset('Kid', { h: 2.05, tint: { Shirt: color, Skin: 0xf2c49b, Face: 0xf2c49b, Pants: 0x34495e, Hair: 0x4e342e, Belt: 0x6d4c41 } });
   if (a) {
-    const hatG = armor && hat === 0 ? new THREE.Group() : makeHat(hat, color); // 기사 투구 위에는 기본 모자를 씌우지 않는다 hatG.position.y -= 0.12; hatG.scale.setScalar(0.8); hatG.position.y += 0.42;
+    const hatG = armor && hat === 0 ? new THREE.Group() : makeHat(hat, color); /* 기사 투구 위에는 기본 모자를 씌우지 않는다 */ hatG.position.y -= 0.12; hatG.scale.setScalar(0.8); hatG.position.y += 0.42;
     const label = labelSprite(name); label.position.y = 2.9;
     a.add(hatG, label); a.userData.label = label;
     return a;
@@ -169,7 +179,7 @@ export function makePlayer(color, name, hat = 0, armor = false) {
 }
 
 export function animateWalk(g, t, moving) {
-  if (g.userData.anim) return pose(g, moving ? 'walk' : 'idle', moving ? 1.6 : 1);
+  if (g.userData.anim) return pose(g, moving ? g.userData.walkClip || 'walk' : 'idle', moving && !g.userData.walkClip ? 1.6 : 1);
   const { legL, legR, armL, armR } = g.userData;
   const s = moving ? Math.sin(t * 12) * 0.7 : 0;
   legL.rotation.x = s; legR.rotation.x = -s;
