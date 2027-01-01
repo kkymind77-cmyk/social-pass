@@ -607,3 +607,13 @@ export function treeKinds() {
   }
   return out;
 }
+
+// 머리 위 체력바. set(0~1)로 채운다
+export function hpBar(w = 1.3) {
+  const g = new THREE.Group();
+  const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x222222, depthTest: false })); bg.scale.set(w + 0.1, 0.24, 1);
+  const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x4caf50, depthTest: false })); fg.scale.set(w, 0.16, 1); // 보는 방향과 상관없이 가운데에서 줄어든다
+  bg.renderOrder = 10; fg.renderOrder = 11; g.add(bg, fg);
+  g.userData.set = f => { f = Math.max(0, Math.min(1, f)); fg.scale.x = Math.max(0.001, w * f); fg.material.color.setHex(f > 0.5 ? 0x4caf50 : f > 0.25 ? 0xffb300 : 0xf44336); };
+  return g;
+}

@@ -23,7 +23,7 @@ function persist() {
     fs.writeFile(SAVE_FILE, JSON.stringify(save), err => { if (err) console.error('저장 실패:', err.message); });
   }, 300);
 }
-const freshProfile = () => ({ name: '탐험가', color: 0, parts: [], berries: [], berryCount: 0, robot: false, dino: 0, wallet: 0, hat: 0, hats: [0], ptero: 0 });
+const freshProfile = () => ({ name: '탐험가', color: 0, parts: [], berries: [], berryCount: 0, robot: false, dino: 0, wallet: 0, hat: 0, hats: [0], ptero: 0, up: { atk: 0, hp: 0, rate: 0 }, upPts: 0 });
 
 // ---------- 게임 상태 ----------
 const world = save.world = { ...freshWorld(), ...save.world };
@@ -43,8 +43,8 @@ for (let i = 1; i <= W.DINO_COUNT + W.PTERO_COUNT; i++) {
   dinoSpawn(d); dinos.push(d);
 }
 let nextBuildId = save.builds.reduce((m, b) => Math.max(m, b.i), 0) + 1;
-const env = { mode: 'auto', weather: 'clear' };
-const isNight = () => def.on || env.mode === 'night' || (env.mode === 'auto' && (Date.now() / 1000) % 720 > 540); // 12분마다 3분은 밤
+const env = { mode: 'auto', weather: 'clear', clock: 0, autoAtk: true, warned: false };
+const isNight = () => def.on || env.mode === 'night' || (env.mode === 'auto' && env.clock >= W.DAY_LEN);
 let gifts = [], nextGiftId = 1;
 // 디펜스 모드
 const def = { on: false, wave: 0, hp: W.SHIP_HP, enemies: [], queue: [], spawnAt: 0, waveAt: 0, down: new Map(), fenceHp: new Map(), easy: false, nextId: 1 };
@@ -72,7 +72,7 @@ function broadcast(msg) {
 function sendMe(s) {
   const p = s.prof;
   send(s.ws, { t: 'me', parts: p.parts, berries: p.berries, berryCount: p.berryCount, robot: p.robot, dino: p.dino, stars: daily().stars[s.pid] || [],
-    wallet: p.wallet, hat: p.hat, hats: p.hats, ptero: p.ptero });
+    wallet: p.wallet, hat: p.hat, hats: p.hats, ptero: p.ptero, up: p.up, upPts: p.upPts });
 }
 const buildsMsg = () => ({ t: 'builds', list: save.builds.map(b => ({ i: b.i, k: b.k, x: b.x, z: b.z, r: b.r, c: b.c })) });
 function earn(s, n) { s.prof.wallet += n; persist(); sendMe(s); }
@@ -115,11 +115,11 @@ function snapshot() {
     t: 'state',
     players: players().map(s => ({
       i: s.sid, n: s.prof.name, c: s.prof.color, x: s.x, y: s.y, z: s.z, r: s.ry,
-      d: s.riding, b: s.prof.robot ? 1 : 0, k: s.prof.dino ? 1 : 0, p: s.prof.parts.length, h: s.prof.hat, g: s.giant || 0,
+      d: s.riding, b: s.prof.robot ? 1 : 0, k: s.prof.dino ? 1 : 0, p: s.prof.parts.length, h: s.prof.hat, g: s.giant || 0, q: Math.max(0, Math.round((s.hp ?? 100) / W.maxHp(s.prof.up) * 100)),
     })),
     gifts: gifts.map(g => ({ i: g.id, x: g.x, z: g.z, k: g.k })),
-    def: { on: def.on ? 1 : 0, w: def.wave, hp: Math.max(0, Math.round(def.hp)), lv: save.defLevel || 1, left: def.enemies.length + def.queue.length, dn: [...def.down.keys()], ez: def.easy ? 1 : 0 },
-    en: def.enemies.map(e => ({ i: e.id, k: e.k, x: +e.x.toFixed(1), z: +e.z.toFixed(1), r: +e.ry.toFixed(2), h: e.hp })),
+    def: { on: def.on ? 1 : 0, w: def.wave, hp: Math.max(0, Math.round(def.hp)), lv: save.defLevel || 1, left: def.enemies.length + def.queue.length, dn: [...def.down.keys()], ez: def.easy ? 1 : 0, nx: def.waveAt ? Math.max(0, Math.ceil((def.waveAt - Date.now()) / 1000)) : 0 },
+    en: def.enemies.map(e => ({ i: e.id, k: e.k, x: +e.x.toFixed(1), z: +e.z.toFixed(1), r: +e.ry.toFixed(2), h: e.hp, m: e.mh })),
     giant: { x: +giant.x.toFixed(2), z: +giant.z.toFixed(2), r: +giant.ry.toFixed(2), a: giantActive() ? 1 : 0, p: giant.pilot, m: giant.arm },
     dinos: dinos.map(d => {
       const owner = d.owner && save.players[d.owner];
@@ -128,7 +128,7 @@ function snapshot() {
     rogues: rogues.map(r => ({ i: r.id, x: +r.x.toFixed(2), z: +r.z.toFixed(2), r: +r.ry.toFixed(2), s: r.state === 'off' ? 2 : r.state === 'stun' ? 1 : 0 })),
     rex: { x: +rex.x.toFixed(2), z: +rex.z.toFixed(2), r: +rex.ry.toFixed(2), s: rex.state, c: rex.carrier },
     w: { rock: world.rock, gate: world.gate, core: world.core, plate: Date.now() < plateUntil, c2: world.coreRogue, c3: world.coreRex,
-      c4: world.coreSky, so: world.skyOpen, sp: cloudPlateT.map(t => Date.now() < t), night: isNight(), wx: env.weather,
+      c4: world.coreSky, so: world.skyOpen, sp: cloudPlateT.map(t => Date.now() < t), night: isNight(), wx: env.weather, dl: env.mode === 'auto' && !def.on ? Math.max(0, Math.ceil(W.DAY_LEN - env.clock)) : -1, aa: env.autoAtk ? 1 : 0,
       bo: W.BOULDERS.filter(b => !daily().boulders.includes(b.id)).map(b => b.id) },
   };
 }
@@ -178,6 +178,7 @@ function tick(dt) {
     if (s.riding && s.moved) bump('ride', step);
     s.px = s.x; s.pz = s.z;
   }
+  tickClock(dt, now, online);
   tickStage4(now, online);
   tickDefense(dt, now, online);
   tickRogues(dt, now, online);
@@ -205,6 +206,23 @@ function tickStage4(now, online) {
   if (!arm) giant.arm = 0; else { arm.x = giant.x; arm.z = giant.z; }
 }
 
+// ---------- 시간의 흐름 ----------
+function tickClock(dt, now, online) {
+  // 체력은 잠깐 안 맞으면 천천히 돌아온다
+  for (const s of online) {
+    const mx = W.maxHp(s.prof.up);
+    if (s.hp === undefined || s.hp > mx) s.hp = mx;
+    if (s.hp < mx && now - (s.hitAt || 0) > 4000) s.hp = Math.min(mx, s.hp + (def.on ? 6 : 20) * dt);
+  }
+  if (env.mode !== 'auto' || def.on || !online.length) return;
+  env.clock += dt;
+  if (!env.warned && env.clock >= W.DAY_LEN - 30 && env.clock < W.DAY_LEN) { env.warned = true; broadcast({ t: 'fx', k: 'dusk', atk: env.autoAtk ? 1 : 0 }); }
+  if (env.clock >= W.DAY_LEN) {
+    if (env.autoAtk) startDefense(); // 밤이 되면 군단이 저절로 온다
+    else if (env.clock >= W.DAY_LEN + 90) { env.clock = 0; env.warned = false; }
+  }
+}
+
 // ---------- 디펜스 모드 ----------
 function startWave(n) {
   const L = save.defLevel || 1, P = Math.max(1, players().length);
@@ -220,12 +238,13 @@ function startWave(n) {
 }
 function startDefense() {
   if (def.on || !W.DEF_SPAWNS.length) return;
-  Object.assign(def, { on: true, hp: W.SHIP_HP, enemies: [] }); def.down.clear(); def.fenceHp.clear();
+  Object.assign(def, { on: true, hp: W.SHIP_HP, enemies: [], waveAt: 0 }); env.clock = W.DAY_LEN; def.down.clear(); def.fenceHp.clear();
   broadcast({ t: 'fx', k: 'defStart', lv: save.defLevel || 1 });
   startWave(1);
 }
 function endDefense(win) {
-  def.on = false; def.enemies = []; def.queue = []; def.wave = 0; def.down.clear(); def.fenceHp.clear();
+  def.on = false; def.enemies = []; def.queue = []; def.wave = 0; def.waveAt = 0; def.down.clear(); def.fenceHp.clear();
+  env.clock = 0; env.warned = false; // 아침이 온다
   if (win) {
     const L = save.defLevel || 1, prize = 5 + 2 * L;
     save.defLevel = L + 1;
@@ -247,7 +266,7 @@ function hurtEnemy(e, n, by) {
 const shielded = (e, from) => e.k === 2 && Math.abs(W.angDiff(Math.atan2(from.x - e.x, from.z - e.z), e.ry)) < 1.1;
 function shootAt(from, e, by) {
   broadcast({ t: 'fx', k: 'shot', x: +from.x.toFixed(1), z: +from.z.toFixed(1), y: from.y === undefined ? null : +from.y.toFixed(1), tx: e.x, tz: e.z, c: shielded(e, from) ? 1 : 0 });
-  if (!shielded(e, from)) hurtEnemy(e, 1, by);
+  if (!shielded(e, from)) hurtEnemy(e, 1 + (by ? by.prof.up.atk : 0), by);
 }
 const nearestEnemy = (from, range) => def.enemies.filter(e => dist(from, e) < range).sort((a, b) => dist(from, a) - dist(from, b))[0];
 function knockDown(b, now) { def.down.set(b.i, now); broadcast({ t: 'fx', k: 'down', x: b.x, z: b.z }); }
@@ -259,7 +278,7 @@ function tickDefense(dt, now, online) {
   if (def.queue.length && now >= def.spawnAt) {
     const k = def.queue.shift(), sp = W.DEF_SPAWNS[Math.floor(Math.random() * W.DEF_SPAWNS.length)], t = W.ENEMIES[k];
     const hp = Math.max(1, Math.round(t.hp * (k === 4 ? 0.6 + 0.4 * L : 1 + (L - 1) * 0.25) * (def.easy ? 0.7 : 1)));
-    def.enemies.push({ id: def.nextId++, k, x: sp.x + (Math.random() - 0.5) * 6, z: sp.z + (Math.random() - 0.5) * 6, ry: 0, hp, hitAt: 0, ramAt: 0, bounceAt: 0 });
+    def.enemies.push({ id: def.nextId++, k, x: sp.x + (Math.random() - 0.5) * 6, z: sp.z + (Math.random() - 0.5) * 6, ry: 0, hp, mh: hp, hitAt: 0, ramAt: 0, bounceAt: 0 });
     def.spawnAt = now + 900;
   }
   const up = save.builds.filter(b => !def.down.has(b.i));
@@ -277,11 +296,15 @@ function tickDefense(dt, now, online) {
     if (ram && now - e.ramAt > 800) {
       e.ramAt = now;
       if (e.k !== 4) { e.x -= Math.sin(e.ry) * 5; e.z -= Math.cos(e.ry) * 5; }
-      broadcast({ t: 'fx', k: 'bump', x: e.x, z: e.z }); hurtEnemy(e, 2, ram); continue;
+      broadcast({ t: 'fx', k: 'bump', x: e.x, z: e.z }); hurtEnemy(e, 2 + ram.prof.up.atk, ram); continue;
     }
-    // 걸어 다니는 사람이 부딪히면 캠프로 돌아가 잠깐 쉰다
-    const foot = online.find(s => !s.riding && !s.giant && dist(s, e) < 1.2 + t.size * 0.5 && Math.abs(s.y - W.height(s.x, s.z)) < 3 && now - (s.koAt || 0) > 4000);
-    if (foot) { foot.koAt = now; broadcast({ t: 'fx', k: 'ko', by: foot.sid, n: foot.prof.name }); }
+    // 걸어 다니는 사람이 부딪히면 체력이 깎이고, 0이 되면 캠프로 돌아가 다시 출발한다
+    const foot = online.find(s => !s.riding && !s.giant && dist(s, e) < 1.2 + t.size * 0.5 && Math.abs(s.y - W.height(s.x, s.z)) < 3 && now - (s.hitAt || 0) > 900);
+    if (foot) {
+      foot.hitAt = now; foot.hp -= t.hit * 8 * (def.easy ? 0.5 : 1);
+      if (foot.hp <= 0) { foot.hp = W.maxHp(foot.prof.up); foot.hitAt = 0; broadcast({ t: 'fx', k: 'ko', by: foot.sid, n: foot.prof.name }); }
+      else broadcast({ t: 'fx', k: 'hurt', by: foot.sid, x: foot.x, z: foot.z });
+    }
     if (dShip < 5 + t.size) { // 탐험선을 두드린다
       if (now - e.hitAt > 1000) {
         e.hitAt = now; def.hp -= t.hit * (def.easy ? 0.5 : 1);
@@ -315,14 +338,18 @@ function tickDefense(dt, now, online) {
     if (e) { b.shotAt = now; shootAt({ x: b.x, z: b.z }, e); }
   }
   for (const s of online) {
-    if (!s.prof.robot || now - (s.botShot || 0) < 1500) continue;
+    if (!s.prof.robot || now - (s.botShot || 0) < 1500 * 0.85 ** s.prof.up.rate) continue;
     const e = nearestEnemy(s, 11);
     if (e) { s.botShot = now; shootAt({ x: s.x, z: s.z }, e, s); }
   }
   if (def.hp <= 0) return endDefense(false);
   if (!def.enemies.length && !def.queue.length) {
-    if (def.wave >= W.DEF_WAVES) return endDefense(true);
-    if (!def.waveAt) def.waveAt = now + 5000;
+    if (!def.waveAt) { // 물결을 막았다: 모두 강화 하나를 고른다
+      for (const s of online) { s.prof.upPts = (s.prof.upPts || 0) + 1; sendMe(s); }
+      broadcast({ t: 'fx', k: 'waveClear', n: def.wave }); persist();
+      if (def.wave >= W.DEF_WAVES) return endDefense(true);
+      def.waveAt = now + W.WAVE_REST * 1000;
+    }
     else if (now >= def.waveAt) { def.waveAt = 0; startWave(def.wave + 1); }
   }
 }
@@ -345,6 +372,7 @@ function onHost(m) {
   } else if (m.a === 'weather' && ['clear', 'rain', 'snow'].includes(m.v)) env.weather = m.v;
   else if (m.a === 'time' && ['auto', 'day', 'night'].includes(m.v)) env.mode = m.v;
   else if (m.a === 'easy') def.easy = !def.easy;
+  else if (m.a === 'autoAtk') env.autoAtk = !env.autoAtk;
   else if (m.a === 'zap' && def.on) { // 번개: 모든 적에게 3
     broadcast({ t: 'fx', k: 'zap' });
     for (const e of [...def.enemies]) hurtEnemy(e, 3);
@@ -367,6 +395,15 @@ function onBuild(s, m) {
     broadcast({ t: 'fx', k: 'place', x, z });
   }
   persist(); sendMe(s); broadcast(buildsMsg());
+}
+
+function onUpgrade(s, m) {
+  const p = s.prof, k = String(m.k);
+  if (!W.UPGRADES[k] || !(p.upPts > 0) || p.up[k] >= W.UP_MAX) return;
+  p.upPts--; p.up[k]++;
+  if (k === 'hp') s.hp = W.maxHp(p.up);
+  persist(); sendMe(s);
+  broadcast({ t: 'fx', k: 'upgrade', by: s.sid, n: p.name, u: k, lv: p.up[k] });
 }
 
 function onHat(s, m) {
@@ -497,7 +534,7 @@ function onHello(s, m) {
   s.pid = pid; s.prof = prof; s.sid = nextSid++;
   const a = Math.random() * Math.PI * 2;
   s.x = W.CAMP.x + Math.cos(a) * 3; s.z = W.CAMP.z + Math.sin(a) * 3; s.y = W.height(s.x, s.z); s.ry = Math.PI;
-  s.riding = 0; s.giant = 0;
+  s.riding = 0; s.giant = 0; prof.up = { atk: 0, hp: 0, rate: 0, ...prof.up }; s.hp = W.maxHp(prof.up);
   persist();
   send(s.ws, { t: 'welcome', sid: s.sid, x: s.x, z: s.z });
   sendMe(s); send(s.ws, dailyMsg()); send(s.ws, buildsMsg());
@@ -610,13 +647,13 @@ function onAct(s, m) {
       if (!def.on || s.giant) return;
       const ptero = dinos.some(q => q.id === s.riding && q.kind === 'ptero');
       if (ptero && s.y > W.height(s.x, s.z) + 2) { // 익룡: 하늘에서 돌 떨어뜨리기
-        if (now - (s.shotAt || 0) < 1200) return;
+        if (now - (s.shotAt || 0) < 1200 * 0.85 ** s.prof.up.rate) return;
         s.shotAt = now;
         broadcast({ t: 'fx', k: 'rock', x: s.x, z: s.z, y: s.y });
-        for (const e of def.enemies.filter(q => dist(q, s) < 5.5)) hurtEnemy(e, 2, s);
+        for (const e of def.enemies.filter(q => dist(q, s) < 5.5)) hurtEnemy(e, 2 + s.prof.up.atk, s);
         return;
       }
-      if (s.riding || now - (s.shotAt || 0) < 350) return;
+      if (s.riding || now - (s.shotAt || 0) < 350 * 0.85 ** s.prof.up.rate) return;
       const e = nearestEnemy(s, 17);
       if (!e) return;
       s.shotAt = now; shootAt(s, e, s);
@@ -735,6 +772,7 @@ wss.on('connection', ws => {
     else if (m.t === 'act') onAct(s, m);
     else if (m.t === 'build' || m.t === 'unbuild') onBuild(s, m);
     else if (m.t === 'hat') onHat(s, m);
+    else if (m.t === 'up') onUpgrade(s, m);
     else if (m.t === 'emote') { broadcast({ t: 'fx', k: 'emote', by: s.sid }); bump('wave'); }
     else if (m.t === 'jump') { const n = Date.now(); if (n - (s.lastJump || 0) > 350) { s.lastJump = n; bump('jump'); } }
   });

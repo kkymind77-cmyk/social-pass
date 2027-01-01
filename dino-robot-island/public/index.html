@@ -44,6 +44,7 @@
   #stickKnob { position: absolute; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.85); left: 50%; top: 50%; transform: translate(-50%, -50%); }
   .btn { pointer-events: auto; position: absolute; border-radius: 50%; border: 4px solid rgba(255,255,255,.8); color: #fff; display: flex; align-items: center; justify-content: center; }
   #actBtn { right: max(18px, env(safe-area-inset-right)); bottom: 96px; width: 96px; height: 96px; font-size: 46px; background: rgba(255,112,67,.85); }
+  #rideBtn { right: 128px; bottom: 112px; width: 66px; height: 66px; font-size: 30px; background: rgba(76,175,80,.88); }
   #jumpBtn { right: 122px; bottom: 26px; width: 74px; height: 74px; font-size: 32px; background: rgba(52,152,219,.8); }
   .btn:active { transform: scale(.92); }
   #sysBtns { position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
@@ -54,6 +55,14 @@
   .item { min-width: 46px; padding: 3px 4px; border-radius: 12px; background: #eef2f5; font-size: 24px; line-height: 1.1; border: 3px solid transparent; }
   .item small { display: block; font-size: 11px; font-weight: 800; white-space: nowrap; }
   .item.dim { opacity: .4; } .item.on { border-color: #ff7043; }
+  #hurt { position: absolute; inset: 0; background: radial-gradient(transparent 40%, #f00); opacity: 0; transition: opacity .15s; pointer-events: none; }
+  #meHpBox { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%) translateY(-46px); text-align: center; color: #fff; font-size: 11px; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #meHpBar { width: 150px; height: 9px; background: rgba(0,0,0,.55); border-radius: 5px; overflow: hidden; margin: 0 auto 1px; border: 1px solid rgba(255,255,255,.6); }
+  #meHp { height: 100%; width: 100%; background: #4caf50; }
+  #upPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,.96); border-radius: 18px; padding: 10px 14px; pointer-events: auto; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 5; }
+  #upPanel .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  #upPanel .item { min-width: 104px; font-size: 34px; padding: 8px 6px; }
+  #upPanel .item b { display: block; font-size: 15px; } #upPanel .item i { display: block; font-size: 10px; font-style: normal; color: #607d8b; white-space: normal; }
   #defBar { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(20,20,40,.75); color: #fff; border-radius: 12px; padding: 4px 10px; text-align: center; font-size: 12px; white-space: nowrap; }
   #defHpBox { width: 180px; height: 8px; background: #555; border-radius: 4px; overflow: hidden; margin: 2px auto 3px; }
   #defHp { height: 100%; background: #ff5252; width: 100%; }
@@ -89,9 +98,13 @@
     <div class="chip" id="chipRobot"></div>
     <div class="chip" id="chipCore"></div>
     <div class="chip" id="chipStar"></div>
+    <div class="chip" id="chipTime"></div>
   </div>
   <div id="hint"><div class="ico"></div><div class="txt"></div></div>
   <div id="missions"></div>
+  <div id="hurt"></div>
+  <div id="meHpBox"><div id="meHpBar"><div id="meHp"></div></div><b id="meHpTxt"></b></div>
+  <div id="upPanel" class="hidden"><b id="upTitle"></b><div class="row" id="upRow"></div></div>
   <div id="defBar" class="hidden"><div id="defHpBox"><div id="defHp"></div></div><b id="defTxt"></b></div>
   <div id="toast"></div>
   <div id="win" class="hidden"><div class="a">🎉🤖🦕🎉</div><div class="b">거대 로봇의 심장을 찾았다!<br>1단계 성공!</div></div>
@@ -99,6 +112,7 @@
     <div id="stickBase"><div id="stickKnob"></div></div>
     <div class="btn" id="jumpBtn">⬆️</div>
     <div class="btn" id="actBtn">👋</div>
+    <div class="btn hidden" id="rideBtn">🦕</div>
     <div id="shop" class="hidden"><b id="shopTitle"></b><div class="row" id="shopBuilds"></div><div class="row" id="shopHats"></div></div>
     <div id="sysBtns"><div id="shopBtn">🔨</div><div id="fsBtn">⛶</div><div id="exitBtn">🚪</div></div>
   </div>
@@ -116,7 +130,7 @@
     <button id="toolGift">🎁</button><button id="toolMap">🗺️</button><button id="toolMeteor">☄️</button>
     <button data-wx="clear">☀️</button><button data-wx="rain">🌧️</button><button data-wx="snow">❄️</button>
     <button data-time="auto">🔄</button><button data-time="day">🌞</button><button data-time="night">🌙</button>
-    <button id="toolZap">⚡</button><button id="toolEasy">🙂</button>
+    <button id="toolZap">⚡</button><button id="toolEasy">🙂</button><button id="toolAuto">🌙👾</button>
   </div>
   <button id="resetBtn">처음부터 다시 하기</button>
 </div>

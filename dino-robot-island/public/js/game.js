@@ -264,11 +264,11 @@ function toast(text) {
 
 // ---------- 게임 상태 ----------
 const me = { sid: 0, x: W.CAMP.x, y: 2, z: W.CAMP.z, vy: 0, ry: Math.PI, moving: false, grounded: true,
-  parts: [], berries: [], berryCount: 0, robot: false, dino: 0, riding: 0, kx: 0, kz: 0, stars: [], wallet: 0, hat: 0, hats: [0], ptero: 0, seat: 0 };
+  parts: [], berries: [], berryCount: 0, robot: false, dino: 0, riding: 0, kx: 0, kz: 0, stars: [], wallet: 0, hat: 0, hats: [0], ptero: 0, seat: 0, up: { atk: 0, hp: 0, rate: 0 }, upPts: 0, hp: 100 };
 let world = { rock: W.ROCK_HP, gate: false, core: false, plate: false, c2: false, c3: false };
 let net = { players: [], dinos: [], rogues: [], gifts: [], en: [], def: { on: 0, w: 0, hp: 100, lv: 1, left: 0, dn: [], ez: 0 }, giant: { x: 0, z: 0, r: 0, a: 0, p: 0, m: 0 }, rex: { x: W.NEST.x, z: W.NEST.z, r: -2.2, s: 'sleep', c: 0 } };
 let daily = { day: 0, missions: [], done: false, trophies: 0 };
-let win2Until = 0, win4Until = 0, lastFlap = 0, shopOpen = false, hostMap = false, hostTool = '', punchT = -9, giantStand = 0;
+let hurtFlash = 0, win2Until = 0, win4Until = 0, lastFlap = 0, shopOpen = false, hostMap = false, hostTool = '', punchT = -9, giantStand = 0;
 const playerViews = new Map(); // sid -> { g, robot, tx,ty,tz,tr, data }
 const dinoViews = new Map();
 let camYaw = 0, track = 'dino', winUntil = 0, lastSmash = 0, gateOpenAmt = 0, noBanner = 0, giantAwake = 0;
@@ -279,6 +279,7 @@ function playerView(p) {
     if (v) { scene.remove(v.g); scene.remove(v.robot); }
     v = { g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0), robot: M.makeRobot(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
     v.g.position.set(p.x, p.y, p.z); v.robot.position.set(p.x, p.y, p.z); v.robot.visible = false;
+    v.bar = M.hpBar(1.3); v.bar.position.y = 2.55; v.g.add(v.bar);
     scene.add(v.g, v.robot); playerViews.set(p.i, v);
   }
   return v;
@@ -303,7 +304,7 @@ function connect() {
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.t === 'welcome') { me.sid = m.sid; if (m.sid) { me.x = m.x; me.z = m.z; me.y = groundY(me.x, me.z); me.riding = 0; } }
-    else if (m.t === 'me') Object.assign(me, { parts: m.parts, berries: m.berries, berryCount: m.berryCount, robot: m.robot, dino: m.dino, stars: m.stars || [], wallet: m.wallet || 0, hat: m.hat || 0, hats: m.hats || [0], ptero: m.ptero || 0 });
+    else if (m.t === 'me') Object.assign(me, { parts: m.parts, berries: m.berries, berryCount: m.berryCount, robot: m.robot, dino: m.dino, stars: m.stars || [], wallet: m.wallet || 0, hat: m.hat || 0, hats: m.hats || [0], ptero: m.ptero || 0, up: m.up || me.up, upPts: m.upPts || 0 });
     else if (m.t === 'daily') { if (m.day !== daily.day) buildStars(m.day); daily = m; hudTimer = 0; }
     else if (m.t === 'builds') syncBuilds(m.list);
     else if (m.t === 'state') onState(m);
@@ -368,6 +369,10 @@ function onFx(m) {
     case 'bounce': beep(330, 0.1); beep(660, 0.15); break;
     case 'shipHit': beep(90, 0.12, 'square'); burst(m.x + (Math.random() - 0.5) * 4, y + 2, m.z + (Math.random() - 0.5) * 4, 0xff5252, 8, 5); break;
     case 'zap': toast('⚡ 섬지기의 번개!'); beep(1200, 0.3, 'sawtooth'); for (const e of net.en) burst(e.x, W.height(e.x, e.z) + 3, e.z, 0xfff59d, 10, 8); break;
+    case 'dusk': toast(m.atk ? '🌇 곧 밤이 돼! 로봇 군단이 몰려올 거야, 준비해!' : '🌇 곧 밤이 돼'); jingle([523, 440, 349]); break;
+    case 'hurt': if (mine) { beep(160, 0.15, 'sawtooth'); hurtFlash = performance.now() + 250; } burst(m.x, y + 1.5, m.z, 0xff5252, 6, 4); break;
+    case 'waveClear': toast(`✨ ${m.n}번째 물결을 막았다! 강화를 하나 골라`); jingle([659, 784, 1047]); break;
+    case 'upgrade': if (!mine) toast(`${m.n} ${W.UPGRADES[m.u].icon} ${W.UPGRADES[m.u].name} ${m.lv}단계!`); beep(988, 0.12); break;
     case 'ko':
       if (mine) { toast('🤖💥 부딪혔다! 캠프에서 다시 출발'); me.x = W.CAMP.x; me.z = W.CAMP.z; me.y = groundY(me.x, me.z) + 6; me.vy = 0; me.kx = me.kz = 0; beep(200, 0.3); }
       break;
@@ -421,6 +426,7 @@ function setupControls() {
   addEventListener('pointerup', end); addEventListener('pointercancel', end);
   $('#jumpBtn').addEventListener('pointerdown', e => { e.preventDefault(); input.jump = true; });
   $('#actBtn').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
+  $('#rideBtn').addEventListener('pointerdown', e => { e.preventDefault(); doRide(); });
   $('#chipDino').addEventListener('pointerdown', () => { track = 'dino'; });
   $('#chipRobot').addEventListener('pointerdown', () => { track = 'robot'; });
   addEventListener('keydown', e => {
@@ -428,9 +434,16 @@ function setupControls() {
     input.keys.add(e.code);
     if (e.code === 'Space') input.jump = true;
     if (e.code === 'KeyE' || e.code === 'Enter') doAction();
+    if (e.code === 'KeyF') doRide();
   });
   addEventListener('keyup', e => input.keys.delete(e.code));
   addEventListener('contextmenu', e => e.preventDefault());
+  // ✨ 강화 고르기
+  for (const [k, d] of Object.entries(W.UPGRADES)) {
+    const el = document.createElement('div'); el.className = 'item'; el.dataset.up = k; el.innerHTML = `${d.icon}<b>${d.name}</b><small></small><i>${d.text}</i>`;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sendMsg({ t: 'up', k }); });
+    $('#upRow').append(el);
+  }
   // 🔨 짓기와 옷장
   for (const [k, d] of Object.entries(W.BUILDS)) {
     const el = document.createElement('div'); el.className = 'item'; el.dataset.build = k; el.innerHTML = `${d.icon}<small>⭐${d.cost}</small>`;
@@ -483,15 +496,9 @@ function currentAction() {
     if (fallen && !me.riding) return { icon: '🔧', run: () => sendMsg({ t: 'act', a: 'repair' }) };
     const mt = me.riding && net.dinos.find(d => d.i === me.riding);
     if (mt && mt.t && !me.grounded) return { icon: '🪨', run: () => sendMsg({ t: 'act', a: 'shoot' }) };
-    if (!me.riding && !net.dinos.some(d => (d.i === me.dino || d.i === me.ptero) && dist(me, d) < 3)) return { icon: '🔫', run: () => sendMsg({ t: 'act', a: 'shoot' }) };
+    if (!me.riding) return { icon: '🔫', run: () => sendMsg({ t: 'act', a: 'shoot' }) };
   }
   if (!D.on && !me.seat && !me.riding && dist(me, W.BELL) < 4.5) return { icon: '🔔', run: () => sendMsg({ t: 'act', a: 'alarm' }) };
-  if (me.seat) return { icon: '⬇️', run: () => sendMsg({ t: 'act', a: 'leave' }) };
-  if (me.riding) return { icon: '⬇️', run: () => sendMsg({ t: 'act', a: 'dismount' }) };
-  const myMount = net.dinos.filter(d => (d.i === me.dino || d.i === me.ptero) && dist(me, d) < 5).sort((a, b) => dist(me, a) - dist(me, b))[0];
-  if (myMount) return { icon: myMount.t ? '🐉' : '🦕', run: () => sendMsg({ t: 'act', a: 'mount' }) };
-  const G = net.giant;
-  if (G.a && dist(me, G) < 10 && !(G.p && G.m)) return { icon: '🤖', run: () => sendMsg({ t: 'act', a: 'board' }) };
   if (!me.ptero) {
     const wildP = net.dinos.filter(d => d.t && d.o < 0 && dist(me, d) < 5.5)[0];
     if (wildP) {
@@ -524,6 +531,17 @@ function currentAction() {
   return { icon: '👋', run: () => sendMsg({ t: 'emote' }) };
 }
 function doAction() { if (me.sid) currentAction().run(); }
+// 타고 내리기는 따로 있는 탑승 버튼이 맡는다 (탈 것이 가까이 없으면 버튼이 사라진다)
+function rideAction() {
+  if (me.seat) return { icon: '⬇️', run: () => sendMsg({ t: 'act', a: 'leave' }) };
+  if (me.riding) return { icon: '⬇️', run: () => sendMsg({ t: 'act', a: 'dismount' }) };
+  const myMount = net.dinos.filter(d => (d.i === me.dino || d.i === me.ptero) && dist(me, d) < 5).sort((a, b) => dist(me, a) - dist(me, b))[0];
+  if (myMount) return { icon: myMount.t ? '🐉' : '🦕', run: () => sendMsg({ t: 'act', a: 'mount' }) };
+  const G = net.giant;
+  if (G.a && dist(me, G) < 10 && !(G.p && G.m)) return { icon: '🤖', run: () => sendMsg({ t: 'act', a: 'board' }) };
+  return null;
+}
+function doRide() { const r = me.sid && rideAction(); if (r) r.run(); }
 
 // 다음에 갈 곳
 function guide() {
@@ -683,6 +701,8 @@ function updateViews(dt, t) {
     v.g.rotation.y += W.angDiff(v.r, v.g.rotation.y) * a;
     M.animateWalk(v.g, t, v.moving && !riding);
     v.g.userData.label.visible = !mine;
+    v.bar.visible = net.def.on || (p.q ?? 100) < 100; v.bar.userData.set((p.q ?? 100) / 100);
+    if (mine) me.hp = p.q ?? 100;
     // 도우미 로봇이 뒤를 졸졸 따라온다
     v.robot.visible = !!p.b;
     if (p.b) {
@@ -740,7 +760,11 @@ function updateViews(dt, t) {
   bell.userData.icon.visible = !HOST && !D.on; bell.userData.bell.rotation.z = D.on ? Math.sin(t * 14) * 0.5 : 0;
   for (const e of net.en || []) {
     let g = enemyViews.get(e.i);
-    if (!g) { g = M.makeEnemy(e.k); g.position.set(e.x, W.height(e.x, e.z), e.z); scene.add(g); enemyViews.set(e.i, g); }
+    if (!g) {
+      g = M.makeEnemy(e.k); g.position.set(e.x, W.height(e.x, e.z), e.z); scene.add(g); enemyViews.set(e.i, g);
+      const bar = M.hpBar(e.k === 4 ? 4 : 1.4); bar.position.y = [1.7, 1.9, 2.6, 1.8, 6][e.k] + (e.k === 4 ? 2.4 : 0.7); g.add(bar); g.userData.bar = bar;
+    }
+    g.userData.bar.userData.set(e.h / (e.m || e.h));
     g.position.lerp(new THREE.Vector3(e.x, W.height(e.x, e.z) + Math.abs(Math.sin(t * 9 + e.i)) * 0.15, e.z), 1 - Math.exp(-8 * dt));
     g.rotation.y += W.angDiff(e.r, g.rotation.y) * a;
   }
@@ -843,11 +867,23 @@ function updateHud(dt, t) {
   cd.classList.toggle('sel', track === 'dino' && !me.dino); cr.classList.toggle('sel', track === 'robot' && !me.robot);
   $('#chipCore').textContent = `💎 ${[world.core, world.c2, world.c3, world.c4].filter(Boolean).length}/4`;
   $('#chipStar').textContent = `⭐ ${me.wallet}`;
+  const dl = world.dl ?? -1;
+  $('#chipTime').textContent = net.def.on ? '🌙 전투 중' : dl > 0 ? `☀️ ${Math.floor(dl / 60)}:${String(dl % 60).padStart(2, '0')}` : world.night ? '🌙 밤' : '☀️ 낮';
+  $('#chipTime').classList.toggle('sel', dl > 0 && dl <= 30);
+  $('#meHp').style.width = `${me.hp}%`; $('#meHp').style.background = me.hp > 50 ? '#4caf50' : me.hp > 25 ? '#ffb300' : '#f44336';
+  $('#meHpTxt').textContent = `❤️ ${Math.round(W.maxHp(me.up) * me.hp / 100)}  ⚔️${me.up.atk} ⚡${me.up.rate}`;
+  $('#hurt').style.opacity = performance.now() < hurtFlash ? 0.35 : 0;
+  const upOpen = me.upPts > 0; $('#upPanel').classList.toggle('hidden', !upOpen);
+  if (upOpen) {
+    $('#upTitle').textContent = `✨ 강화를 골라! (남은 선택 ${me.upPts})`;
+    document.querySelectorAll('#upPanel [data-up]').forEach(el => { const k = el.dataset.up, lv = me.up[k]; el.querySelector('small').textContent = lv >= W.UP_MAX ? '최고 단계' : `${lv} → ${lv + 1}단계`; el.classList.toggle('dim', lv >= W.UP_MAX); });
+  }
   $('#jumpBtn').textContent = me.seat === 2 || (me.seat === 1 && !net.giant.m) ? '👊' : '⬆️';
   if (shopOpen) refreshShop();
   $('#missions').innerHTML = missionsHtml();
   const D = net.def; $('#defBar').classList.toggle('hidden', !D.on);
-  if (D.on) { $('#defHp').style.width = `${D.hp}%`; $('#defTxt').textContent = `🚀 ${D.hp}  ·  물결 ${D.w}/${W.DEF_WAVES}  ·  👾 ${D.left}`; }
+  if (D.on) { $('#defHp').style.width = `${D.hp}%`; $('#defTxt').textContent = D.nx ? `🚀 ${D.hp}  ·  다음 물결까지 ${D.nx}초` : `🚀 ${D.hp}  ·  물결 ${D.w}/${W.DEF_WAVES}  ·  👾 ${D.left}`; }
+  const ride = rideAction(), rb = $('#rideBtn'); rb.classList.toggle('hidden', !ride); if (ride) rb.textContent = ride.icon;
   const act = currentAction(), btn = $('#actBtn');
   btn.textContent = act.icon; btn.style.opacity = act.dim ? 0.55 : 1;
 }
@@ -872,7 +908,8 @@ function updateHostPanel(dt) {
   if (!net.players.length) $('#hostPlayers').innerHTML = '<li>QR을 찍고 들어와요!</li>';
   $('#hostProg').textContent = `${world.core ? '💎' : '❔'} ${world.c2 ? '🔷' : '❔'} ${world.c3 ? '🔶' : '❔'} ${world.c4 ? '🔮' : '❔'} ${world.night ? '🌙' : '☀️'}`;
   if (net.def.on) $('#hostProg').textContent += `\n🚀 ${net.def.hp} · 물결 ${net.def.w}/${W.DEF_WAVES} · 👾 ${net.def.left}`;
-  $('#toolEasy').classList.toggle('on', !!net.def.ez);
+  $('#toolEasy').classList.toggle('on', !!net.def.ez); $('#toolAuto').classList.toggle('on', !!world.aa);
+  if (!net.def.on && (world.dl ?? -1) >= 0) $('#hostProg').textContent += `\n☀️ 밤까지 ${Math.floor(world.dl / 60)}:${String(world.dl % 60).padStart(2, '0')}`;
   $('#hostMissions').innerHTML = missionsHtml(true);
 }
 
@@ -949,6 +986,7 @@ if (HOST) {
   $('#toolMeteor').onclick = () => sendMsg({ t: 'host', a: 'meteor' });
   $('#toolZap').onclick = () => sendMsg({ t: 'host', a: 'zap' });
   $('#toolEasy').onclick = () => sendMsg({ t: 'host', a: 'easy' });
+  $('#toolAuto').onclick = () => sendMsg({ t: 'host', a: 'autoAtk' });
   document.querySelectorAll('[data-wx]').forEach(b => { b.onclick = () => sendMsg({ t: 'host', a: 'weather', v: b.dataset.wx }); });
   document.querySelectorAll('[data-time]').forEach(b => { b.onclick = () => sendMsg({ t: 'host', a: 'time', v: b.dataset.time }); });
   renderer.domElement.addEventListener('pointerdown', e => {

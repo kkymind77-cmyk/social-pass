@@ -215,3 +215,15 @@ export const DEF_SPAWNS = (() => {
   }
   return out;
 })();
+
+// 하루의 길이(초): 낮이 끝나면 밤이 되고 로봇 군단이 온다. 물결 사이에는 쉬는 시간이 있다
+export const DAY_LEN = 360;
+export const WAVE_REST = 12;
+// 물결을 막을 때마다 하나씩 고르는 강화 (각 5단계까지)
+export const UPGRADES = {
+  atk: { icon: '⚔️', name: '공격력', text: '총·들이받기·돌이 더 세져요' },
+  hp: { icon: '❤️', name: '체력', text: '체력이 25 늘어요' },
+  rate: { icon: '⚡', name: '빠른 손', text: '총과 도우미 로봇이 더 빨리 쏴요' },
+};
+export const UP_MAX = 5;
+export const maxHp = up => 100 + 25 * ((up && up.hp) || 0);
