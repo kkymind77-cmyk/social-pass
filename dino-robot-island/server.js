@@ -683,10 +683,11 @@ function resetAll() {
 }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.png': 'image/png' };
 const ROOTS = [
   ['/shared/', path.join(DIR, 'shared')],
   ['/lib/', path.join(DIR, 'node_modules', 'three', 'build')],
+  ['/jsm/', path.join(DIR, 'node_modules', 'three', 'examples', 'jsm')],
   ['/', path.join(DIR, 'public')],
 ];
 

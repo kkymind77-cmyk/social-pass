@@ -1,0 +1,5 @@
+The 3D models in this folder are by Quaternius (https://quaternius.com) and are
+released under CC0 1.0 (public domain): Animated Dinosaurs, Animated Robot,
+Animated Monster Pack (Dragon), Ultimate Animated Character Pack, Nature Pack,
+Ultimate Spaceships, Survival Pack and Turret Pack.
+Models that shipped as FBX were converted to GLB without other changes.
