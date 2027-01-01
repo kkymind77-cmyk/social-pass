@@ -66,6 +66,8 @@
   #over { position: absolute; inset: 0; background: rgba(10,0,20,.82); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; z-index: 20; pointer-events: none; }
   #over.hidden { display: none; }
   #over h1 { font-size: 44px; margin: 0 0 8px; color: #ff5252; letter-spacing: 3px; } #over p { font-size: 17px; line-height: 1.6; margin: 0; } #over b { color: #ffd54f; font-size: 22px; }
+  #bossBanner { position: absolute; left: 0; right: 0; top: 34%; background: linear-gradient(90deg, transparent, rgba(120,0,0,.88), transparent); color: #fff; text-align: center; padding: 10px 0; pointer-events: none; }
+  #bossBanner b { display: block; font-size: 34px; letter-spacing: 2px; color: #ffd54f; text-shadow: 0 2px 6px #000; } #bossBanner span { font-size: 15px; }
   #defBar { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(20,20,40,.75); color: #fff; border-radius: 12px; padding: 4px 10px; text-align: center; font-size: 12px; white-space: nowrap; }
   #defHpBox { width: 180px; height: 8px; background: #555; border-radius: 4px; overflow: hidden; margin: 2px auto 3px; }
   #defHp { height: 100%; background: #ff5252; width: 100%; }
@@ -107,6 +109,7 @@
   <div id="hint"><div class="ico"></div><div class="txt"></div></div>
   <div id="missions"></div>
   <div id="hurt"></div>
+  <div id="bossBanner" class="hidden"><b id="bossName"></b><span id="bossTip"></span></div>
   <div id="meHpBox"><div id="meHpBar"><div id="meHp"></div></div><b id="meHpTxt"></b></div>
   <div id="upPanel" class="hidden"><b id="upTitle"></b><div class="row" id="upRow"></div></div>
   <div id="defBar" class="hidden"><div id="defHpBox"><div id="defHp"></div></div><b id="defTxt"></b></div>

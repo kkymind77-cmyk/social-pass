@@ -22,7 +22,7 @@ async function loadAsset(name) {
     lib[name] = { scene: gltf.scene, clips: gltf.animations };
   } catch (e) { console.warn('모델을 불러오지 못했어요:', name, e); }
 }
-await Promise.all(['Kid', 'Robot', 'Dragon', 'T_Rex', 'Triceratops', 'Stegosaurus', 'Tree2', 'Tree3', 'Tree4', 'Bush1', 'Rock2', 'Rock3', 'Ship', 'Tent', 'Torch', 'Turret', 'TurretBase'].map(loadAsset));
+await Promise.all(['Kid', 'Knight', 'Robot', 'Dragon', 'T_Rex', 'Triceratops', 'Stegosaurus', 'Tree2', 'Tree3', 'Tree4', 'Bush1', 'Rock2', 'Rock3', 'Ship', 'Tent', 'Torch', 'Turret', 'TurretBase'].map(loadAsset));
 if (lib.Ship) {
   try {
     const tex = await new THREE.TextureLoader().loadAsync('/assets/Ship.png'); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
@@ -140,10 +140,11 @@ function makeHat(i, color) {
   return g;
 }
 
-export function makePlayer(color, name, hat = 0) {
-  const a = asset('Kid', { h: 2.05, tint: { Shirt: color, Skin: 0xf2c49b, Face: 0xf2c49b, Pants: 0x34495e, Hair: 0x4e342e, Belt: 0x6d4c41 } });
+export function makePlayer(color, name, hat = 0, armor = false) {
+  const a = (armor && asset('Knight', { h: 2.2, tint: { Armor: 0xffc940, Armor_Dark: 0x546e7a, Skin: 0xf2c49b, Detail: color, Red: color } }))
+    || asset('Kid', { h: 2.05, tint: { Shirt: color, Skin: 0xf2c49b, Face: 0xf2c49b, Pants: 0x34495e, Hair: 0x4e342e, Belt: 0x6d4c41 } });
   if (a) {
-    const hatG = makeHat(hat, color); hatG.position.y -= 0.12; hatG.scale.setScalar(0.8); hatG.position.y += 0.42;
+    const hatG = armor && hat === 0 ? new THREE.Group() : makeHat(hat, color); // 기사 투구 위에는 기본 모자를 씌우지 않는다 hatG.position.y -= 0.12; hatG.scale.setScalar(0.8); hatG.position.y += 0.42;
     const label = labelSprite(name); label.position.y = 2.9;
     a.add(hatG, label); a.userData.label = label;
     return a;
@@ -559,9 +560,16 @@ export function makeCloud(r, plates) {
 
 // 디펜스 모드의 적 로봇: 0 꼬마, 1 돌격, 2 방패, 3 폭탄, 4 대장
 export function makeEnemy(k) {
-  const H = [1.7, 1.9, 2.6, 1.8, 6][k];
-  const a = asset('Robot', { h: H, tint: { Main: [0x8d6e63, 0xef6c00, 0x546e7a, 0x212121, 0x6a1b9a][k], Grey: k === 3 ? 0x424242 : 0x9e9e9e } });
+  const H = [1.7, 1.9, 2.6, 1.8, 6, 5.5, 6, 4.6, 8][k];
+  if (k === 8) { // 로봇 티라노: 쇠로 된 티라노
+    const r = asset('T_Rex', { h: H, tint: { LightYellow: 0x78909c, LightGreen: 0x546e7a, Green: 0x37474f, Red: 0xff1744, Black: 0xff1744 } });
+    if (r) { r.add(box(1.2, 0.5, 0.3, mat(0xff1744, { emissive: 0xff0000 }), 0, H * 0.55, 1.2)); pose(r, 'walk'); return r; }
+  }
+  const a = asset('Robot', { h: H, tint: { Main: [0x8d6e63, 0xef6c00, 0x546e7a, 0x212121, 0x6a1b9a, 0xd84315, 0x1565c0, 0x00897b, 0x607d8b][k], Grey: k === 3 || k === 5 ? 0x424242 : 0x9e9e9e } });
   if (a) {
+    if (k === 5) a.add(new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 6), mat(0x212121)).translateY(H + 0.9), box(0.25, 0.25, 0.25, mat(0xff5252, { emissive: 0xff0000 }), 0, H + 1.85, 0));
+    if (k === 6) a.add(box(5, 5.4, 0.3, 0x90caf9, 0, 3, 2.2), box(1.2, 1.2, 0.3, 0xffd54f, 0, 3.2, 2.4));
+    if (k === 7) a.add(cone(0.4, 1, 0xffeb3b, 0, H + 0.4, 0, 4));
     const red = mat(0xff5252, { emissive: 0xff0000 });
     if (k === 2) a.add(box(2.2, 2.4, 0.16, 0x90caf9, 0, 1.4, 1.0), box(0.5, 0.5, 0.2, 0x1565c0, 0, 1.5, 1.08));
     if (k === 3) a.add(box(0.35, 0.35, 0.35, red, 0, H + 0.25, 0));
@@ -569,6 +577,7 @@ export function makeEnemy(k) {
     pose(a, k === 1 ? 'running' : 'walking');
     return a;
   }
+  const kk = k; k = Math.min(k, 4);
   const g = new THREE.Group(), eye = mat(0xff2d2d, { emissive: 0xcc0000 });
   const body = [0x8d6e63, 0xef6c00, 0x546e7a, 0x212121, 0x4a148c][k];
   if (k === 3) {
@@ -616,4 +625,20 @@ export function hpBar(w = 1.3) {
   bg.renderOrder = 10; fg.renderOrder = 11; g.add(bg, fg);
   g.userData.set = f => { f = Math.max(0, Math.min(1, f)); fg.scale.x = Math.max(0.001, w * f); fg.material.color.setHex(f > 0.5 ? 0x4caf50 : f > 0.25 ? 0xffb300 : 0xf44336); };
   return g;
+}
+
+// 거대 로봇 강화: 흰 장갑, 금색 뿔, 어깨 장갑, 날개 추진기, 방패를 단다
+export function upgradeGiant(g) {
+  if (g.userData.upgraded) return; g.userData.upgraded = true;
+  const white = 0xf5f5f5, blue = 0x1e4fbf, red = 0xe53935, gold = 0xffd54f;
+  g.traverse(o => { if (o.isMesh && o.material.name === 'Main') { o.material = o.material.clone(); o.material.color.set(white); } else if (o.isMesh && o.material.name === 'Grey') { o.material = o.material.clone(); o.material.color.set(blue); } });
+  const p = new THREE.Group(), glow = mat(0x69f0ae, { emissive: 0x00e676 });
+  const fin = sx => { const c = cone(0.35, 3.2, gold, sx * 1.1, 14.6, 1.0, 4); c.rotation.z = -sx * 0.75; return c; };
+  p.add(fin(-1), fin(1), box(0.7, 0.7, 0.5, red, 0, 13.4, 1.9),
+    box(3.4, 1.6, 3.2, blue, -4.3, 10.2, 0), box(3.4, 1.6, 3.2, blue, 4.3, 10.2, 0), box(3.6, 0.5, 3.4, gold, -4.3, 11.1, 0), box(3.6, 0.5, 3.4, gold, 4.3, 11.1, 0),
+    box(3.2, 2.2, 0.6, red, 0, 8.4, 2.4), box(1.2, 1.2, 0.4, glow, 0, 8.5, 2.75),
+    box(1.6, 5, 1.6, white, -2, 9, -2.6), box(1.6, 5, 1.6, white, 2, 9, -2.6), box(0.9, 0.9, 0.9, mat(0xff9100, { emissive: 0xff6d00 }), -2, 6.2, -2.6), box(0.9, 0.9, 0.9, mat(0xff9100, { emissive: 0xff6d00 }), 2, 6.2, -2.6));
+  const wing = sx => { const w = box(5.5, 0.4, 2.2, blue, sx * 4.6, 11.6, -3.2); w.rotation.z = sx * 0.55; w.rotation.y = -sx * 0.3; return w; };
+  p.add(wing(-1), wing(1), box(0.5, 6, 4.2, red, -6.6, 7, 0.8), box(0.3, 2.6, 2.6, gold, -6.95, 7.4, 0.8));
+  g.add(p); g.userData.armorParts = p;
 }

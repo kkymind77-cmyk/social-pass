@@ -119,15 +119,16 @@ function snapshot() {
     })),
     gifts: gifts.map(g => ({ i: g.id, x: g.x, z: g.z, k: g.k })),
     def: { on: def.on ? 1 : 0, w: def.wave, hp: Math.max(0, Math.round(def.hp)), lv: save.defLevel || 1, best: save.best || 0, left: def.enemies.length + def.queue.length, dn: [...def.down.keys()], ez: def.easy ? 1 : 0, nx: def.waveAt ? Math.max(0, Math.ceil((def.waveAt - Date.now()) / 1000)) : 0 },
-    en: def.enemies.map(e => ({ i: e.id, k: e.k, x: +e.x.toFixed(1), z: +e.z.toFixed(1), r: +e.ry.toFixed(2), h: e.hp, m: e.mh })),
+    en: def.enemies.map(e => ({ i: e.id, k: e.k, x: +e.x.toFixed(1), z: +e.z.toFixed(1), r: +e.ry.toFixed(2), h: e.hp, m: e.mh, f: e.fell ? 1 : 0, g: e.rage ? 1 : 0 })),
     giant: { x: +giant.x.toFixed(2), z: +giant.z.toFixed(2), r: +giant.ry.toFixed(2), a: giantActive() ? 1 : 0, p: giant.pilot, m: giant.arm },
     dinos: dinos.map(d => {
       const owner = d.owner && save.players[d.owner];
       return { i: d.id, t: d.kind === 'ptero' ? 1 : 0, x: +d.x.toFixed(2), z: +d.z.toFixed(2), r: +d.ry.toFixed(2), o: owner ? owner.color : -1, rd: d.rider };
     }),
-    rogues: rogues.map(r => ({ i: r.id, x: +r.x.toFixed(2), z: +r.z.toFixed(2), r: +r.ry.toFixed(2), s: r.state === 'off' ? 2 : r.state === 'stun' ? 1 : 0 })),
-    rex: { x: +rex.x.toFixed(2), z: +rex.z.toFixed(2), r: +rex.ry.toFixed(2), s: rex.state, c: rex.carrier },
+    rogues: rogues.map(r => ({ i: r.id, x: +r.x.toFixed(2), z: +r.z.toFixed(2), r: +r.ry.toFixed(2), s: r.state === 'off' ? (perks().guards ? 3 : 2) : r.state === 'stun' ? 1 : 0 })),
+    rex: { x: +rex.x.toFixed(2), z: +rex.z.toFixed(2), r: +rex.ry.toFixed(2), s: rex.state, c: rex.carrier, f: perks().rex ? 1 : 0 },
     w: { rock: world.rock, gate: world.gate, core: world.core, plate: Date.now() < plateUntil, c2: world.coreRogue, c3: world.coreRex,
+      pk: Object.keys(W.PERKS).filter(k => perks()[k]),
       c4: world.coreSky, so: world.skyOpen, sp: cloudPlateT.map(t => Date.now() < t), night: isNight(), wx: env.weather, dl: env.mode === 'auto' && !def.on ? Math.max(0, Math.ceil(W.DAY_LEN - env.clock)) : -1, aa: env.autoAtk ? 1 : 0,
       bo: W.BOULDERS.filter(b => !daily().boulders.includes(b.id)).map(b => b.id) },
   };
@@ -232,7 +233,7 @@ function startWave(n) {
     const r = Math.random();
     def.queue.push(n >= 4 && r < 0.15 ? 3 : n >= 3 && r < 0.35 ? 2 : n >= 2 && r < 0.6 ? 1 : 0);
   }
-  if (n === W.DEF_WAVES) def.queue.push(4);
+  if (n === W.DEF_WAVES) { const b = W.bossFor(L); def.queue.push(b); if (b === 7) def.queue.push(b); } // 쌍둥이는 둘이 온다
   def.spawnAt = Date.now() + 1500;
   broadcast({ t: 'fx', k: 'wave', n });
 }
@@ -264,22 +265,45 @@ function gameOver() {
   broadcast({ t: 'fx', k: 'gameOver', lv, best: save.best });
   broadcast(buildsMsg());
 }
-function hurtEnemy(e, n, by) {
-  if (e.hp <= 0) return;
-  e.hp -= n;
-  if (e.hp > 0) return;
+const perks = () => (save.perks ||= {});
+function grantPerk(bossKind) {
+  const id = Object.keys(W.PERKS).find(k => W.PERKS[k].boss === bossKind);
+  if (!id) return;
+  if (perks()[id] || id === 'champion') { for (const s of players()) earn(s, id === 'champion' ? 20 : 10); } // 이미 받은 보상은 별 조각으로
+  const first = !perks()[id]; perks()[id] = true; persist();
+  broadcast({ t: 'fx', k: 'perk', p: id, first: first ? 1 : 0 });
+}
+const hurtScale = s => (def.easy ? 0.5 : 1) * (perks().armor ? 0.7 : 1); // 기사 갑옷은 덜 다친다
+function killEnemy(e, by) {
+  if (W.isBoss(e.k) && !def.enemies.some(q => q !== e && q.k === e.k)) grantPerk(e.k);
   def.enemies = def.enemies.filter(q => q !== e);
   broadcast({ t: 'fx', k: 'boom', x: e.x, z: e.z, ek: e.k, by: by ? by.sid : 0 });
   // 흩어진 부품을 주우면 별 조각이 된다
-  if (gifts.length < 12 && (e.k === 4 || Math.random() < 0.3)) gifts.push({ id: nextGiftId++, x: e.x, z: e.z, v: e.k === 4 ? 5 : 1, k: 2 });
+  const boss = W.isBoss(e.k);
+  if (gifts.length < 12 && (boss || Math.random() < 0.3)) gifts.push({ id: nextGiftId++, x: e.x, z: e.z, v: boss ? 5 : 1, k: 2 });
 }
-// 방패 로봇은 앞에서 쏘면 튕겨 낸다
-const shielded = (e, from) => e.k === 2 && Math.abs(W.angDiff(Math.atan2(from.x - e.x, from.z - e.z), e.ry)) < 1.1;
+function hurtEnemy(e, n, by) {
+  if (e.hp <= 0) return;
+  e.hp -= n;
+  if (e.hp > 0) {
+    if (W.isBoss(e.k) && !e.rage && e.hp <= e.mh / 2) { e.rage = true; broadcast({ t: 'fx', k: 'rage', x: e.x, z: e.z, ek: e.k }); } // 체력이 절반 아래면 화가 나 빨라진다
+    return;
+  }
+  e.hp = 0;
+  if (e.k === 7) { // 쌍둥이: 짝이 살아 있으면 잠깐 쓰러졌다가 다시 일어난다
+    const twin = def.enemies.find(q => q !== e && q.k === 7);
+    if (twin && !twin.fell) { e.fell = Date.now() + 7000; broadcast({ t: 'fx', k: 'twinDown', x: e.x, z: e.z }); return; }
+    if (twin) killEnemy(twin, by);
+  }
+  killEnemy(e, by);
+}
+// 방패 로봇과 방패 대장은 앞에서 쏘면 튕겨 낸다
+const shielded = (e, from) => (e.k === 2 || e.k === 6) && Math.abs(W.angDiff(Math.atan2(from.x - e.x, from.z - e.z), e.ry)) < (e.k === 6 ? 1.3 : 1.1);
 function shootAt(from, e, by) {
   broadcast({ t: 'fx', k: 'shot', x: +from.x.toFixed(1), z: +from.z.toFixed(1), y: from.y === undefined ? null : +from.y.toFixed(1), tx: e.x, tz: e.z, c: shielded(e, from) ? 1 : 0 });
   if (!shielded(e, from)) hurtEnemy(e, 1 + (by ? by.prof.up.atk : 0), by);
 }
-const nearestEnemy = (from, range) => def.enemies.filter(e => dist(from, e) < range).sort((a, b) => dist(from, a) - dist(from, b))[0];
+const nearestEnemy = (from, range) => def.enemies.filter(e => !e.fell && dist(from, e) < range).sort((a, b) => dist(from, a) - dist(from, b))[0];
 function knockDown(b, now) { def.down.set(b.i, now); broadcast({ t: 'fx', k: 'down', x: b.x, z: b.z }); }
 
 function tickDefense(dt, now, online) {
@@ -288,31 +312,64 @@ function tickDefense(dt, now, online) {
   // 차례대로 나타난다
   if (def.queue.length && now >= def.spawnAt) {
     const k = def.queue.shift(), sp = W.DEF_SPAWNS[Math.floor(Math.random() * W.DEF_SPAWNS.length)], t = W.ENEMIES[k];
-    const hp = Math.max(1, Math.round(t.hp * (k === 4 ? 0.6 + 0.4 * L : 1 + (L - 1) * 0.25) * (def.easy ? 0.7 : 1)));
-    def.enemies.push({ id: def.nextId++, k, x: sp.x + (Math.random() - 0.5) * 6, z: sp.z + (Math.random() - 0.5) * 6, ry: 0, hp, mh: hp, hitAt: 0, ramAt: 0, bounceAt: 0 });
+    const hp = Math.max(1, Math.round(t.hp * (W.isBoss(k) ? 0.6 + 0.4 * L : 1 + (L - 1) * 0.25) * (def.easy ? 0.7 : 1)));
+    def.enemies.push({ id: def.nextId++, k, x: sp.x + (Math.random() - 0.5) * 6, z: sp.z + (Math.random() - 0.5) * 6, ry: 0, hp, mh: hp, hitAt: 0, ramAt: 0, bounceAt: 0, actAt: now + 5000, dashUntil: 0 });
+    if (W.isBoss(k) && !def.enemies.some(q => q.k === k && q.id !== def.nextId - 1)) broadcast({ t: 'fx', k: 'boss', ek: k });
     def.spawnAt = now + 900;
   }
   const up = save.builds.filter(b => !def.down.has(b.i));
   for (const e of [...def.enemies]) {
-    const t = W.ENEMIES[e.k], dShip = dist(e, W.SHIP);
-    e.ry = Math.atan2(W.SHIP.x - e.x, W.SHIP.z - e.z);
+    const t = W.ENEMIES[e.k], dShip = dist(e, W.SHIP), boss = W.isBoss(e.k);
+    const dir = Math.atan2(W.SHIP.x - e.x, W.SHIP.z - e.z); // 가는 방향은 언제나 탐험선
+    e.ry = dir;
+    if (e.fell) { // 쓰러진 쌍둥이
+      if (now >= e.fell) { e.fell = 0; e.hp = Math.ceil(e.mh / 2); broadcast({ t: 'fx', k: 'twinUp', x: e.x, z: e.z }); }
+      continue;
+    }
+    if (e.k === 6) { // 방패 대장은 가까운 사람을 쳐다본다: 한 명이 시선을 끌면 등이 비어 있다
+      const look = online.filter(s => dist(s, e) < 16).sort((a, b) => dist(e, a) - dist(e, b))[0];
+      if (look) e.ry = Math.atan2(look.x - e.x, look.z - e.z);
+    }
+    if (boss && now >= e.actAt) {
+      if (e.k === 4) { // 대장: 부하 셋을 부른다
+        e.actAt = now + (e.rage ? 6000 : 9000);
+        for (let i = 0; i < 3; i++) {
+          const a = dir + (i - 1) * 0.9, mh = Math.max(1, Math.round(2 * (1 + (L - 1) * 0.25)));
+          def.enemies.push({ id: def.nextId++, k: 0, x: e.x + Math.sin(a) * 4, z: e.z + Math.cos(a) * 4, ry: dir, hp: mh, mh, hitAt: 0, ramAt: 0, bounceAt: 0, actAt: 0, dashUntil: 0 });
+        }
+        broadcast({ t: 'fx', k: 'summon', x: e.x, z: e.z });
+      } else if (e.k === 5) { // 폭격: 멀리 있는 시설(없으면 탐험선)에 폭탄을 던진다
+        e.actAt = now + (e.rage ? 2800 : 4200);
+        const tg = up.filter(b => b.k !== 'goo' && dist(b, e) < 26).sort((a, b) => dist(e, a) - dist(e, b))[0];
+        if (tg) { knockDown(tg, now); broadcast({ t: 'fx', k: 'bomb', x: e.x, z: e.z, tx: tg.x, tz: tg.z }); }
+        else if (dShip < 26) { def.hp -= 4 * (def.easy ? 0.5 : 1); broadcast({ t: 'fx', k: 'bomb', x: e.x, z: e.z, tx: W.SHIP.x, tz: W.SHIP.z }); }
+      } else if (e.k === 8) { // 로봇 티라노: 포효로 밀어내고 이어서 돌진한다
+        e.actAt = now + (e.rage ? 5000 : 7500); e.dashUntil = now + 1400;
+        broadcast({ t: 'fx', k: 'bossRoar', x: e.x, z: e.z });
+        for (const s of online) if (!s.giant && dist(s, e) < 13 && now - (s.hitAt || 0) > 900) {
+          s.hitAt = now; s.hp -= 15 * hurtScale(s);
+          if (s.hp <= 0) { s.hp = W.maxHp(s.prof.up); s.hitAt = 0; broadcast({ t: 'fx', k: 'ko', by: s.sid, n: s.prof.name }); }
+        }
+      } else e.actAt = now + 60000;
+    }
     // 방방은 로봇을 튕겨 낸다
     const tr = up.find(b => b.k === 'tramp' && dist(e, b) < 1.8);
-    if (tr && e.k !== 4 && now - e.bounceAt > 1500) {
-      e.bounceAt = now; e.x -= Math.sin(e.ry) * 9; e.z -= Math.cos(e.ry) * 9;
+    if (tr && !boss && now - e.bounceAt > 1500) {
+      e.bounceAt = now; e.x -= Math.sin(dir) * 9; e.z -= Math.cos(dir) * 9;
       broadcast({ t: 'fx', k: 'bounce', x: tr.x, z: tr.z }); hurtEnemy(e, 1); continue;
     }
     // 공룡을 탄 사람이 들이받으면 날아간다 (방패도 소용없다)
     const ram = online.find(s => s.riding && s.moved && dist(s, e) < 3 + t.size && Math.abs(s.y - W.height(s.x, s.z)) < 4);
     if (ram && now - e.ramAt > 800) {
       e.ramAt = now;
-      if (e.k !== 4) { e.x -= Math.sin(e.ry) * 5; e.z -= Math.cos(e.ry) * 5; }
+      if (!boss) { e.x -= Math.sin(dir) * 5; e.z -= Math.cos(dir) * 5; }
+      if (e.k === 6 && shielded(e, ram)) { broadcast({ t: 'fx', k: 'shot', x: ram.x, z: ram.z, y: null, tx: e.x, tz: e.z, c: 1 }); continue; } // 방패 대장은 앞에서 들이받아도 막는다
       broadcast({ t: 'fx', k: 'bump', x: e.x, z: e.z }); hurtEnemy(e, 2 + ram.prof.up.atk, ram); continue;
     }
     // 걸어 다니는 사람이 부딪히면 체력이 깎이고, 0이 되면 캠프로 돌아가 다시 출발한다
     const foot = online.find(s => !s.riding && !s.giant && dist(s, e) < 1.2 + t.size * 0.5 && Math.abs(s.y - W.height(s.x, s.z)) < 3 && now - (s.hitAt || 0) > 900);
     if (foot) {
-      foot.hitAt = now; foot.hp -= t.hit * 8 * (def.easy ? 0.5 : 1);
+      foot.hitAt = now; foot.hp -= t.hit * 8 * hurtScale(foot);
       if (foot.hp <= 0) { foot.hp = W.maxHp(foot.prof.up); foot.hitAt = 0; broadcast({ t: 'fx', k: 'ko', by: foot.sid, n: foot.prof.name }); }
       else broadcast({ t: 'fx', k: 'hurt', by: foot.sid, x: foot.x, z: foot.z });
     }
@@ -332,15 +389,16 @@ function tickDefense(dt, now, online) {
     if (wall) {
       if (now - e.hitAt > 1000) {
         e.hitAt = now;
-        const hp = (def.fenceHp.get(wall.i) ?? 4) - (e.k === 4 ? 9 : 1);
+        const hp = (def.fenceHp.get(wall.i) ?? 4) - (boss ? 9 : 1);
         def.fenceHp.set(wall.i, hp);
         if (hp <= 0) knockDown(wall, now);
       }
       continue;
     }
     const slow = up.some(b => b.k === 'goo' && dist(e, b) < 2.6) ? 0.4 : 1;
-    const v = t.speed * ez * slow * dt;
-    e.x += Math.sin(e.ry) * v; e.z += Math.cos(e.ry) * v;
+    if (e.k === 5 && dShip < 20) continue; // 폭격 로봇은 멀찍이 서서 던진다
+    const v = t.speed * ez * slow * (e.rage ? 1.5 : 1) * (now < e.dashUntil ? 4 : 1) * dt;
+    e.x += Math.sin(dir) * v; e.z += Math.cos(dir) * v;
   }
   // 포탑과 도우미 로봇은 저절로 쏜다
   for (const b of up) {
@@ -436,7 +494,17 @@ function turnToward(o, tx, tz, maxTurn) {
 function tickRogues(dt, now, online) {
   daily();
   for (const r of rogues) {
-    if (r.state === 'off') continue;
+    if (r.state === 'off') {
+      if (!perks().guards) continue;
+      // 로봇 수비대: 멈춰 둔 로봇이 탐험선 옆 자리로 걸어가 밤에 적을 쏜다
+      const post = W.GUARD_POSTS[(r.id - 1) % W.GUARD_POSTS.length];
+      if (dist(r, post) > 1) { turnToward(r, post.x, post.z, 4 * dt); r.x += Math.sin(r.ry) * 5 * dt; r.z += Math.cos(r.ry) * 5 * dt; }
+      else if (def.on && now - (r.shotAt || 0) > 900) {
+        const e = nearestEnemy(r, 18);
+        if (e) { r.shotAt = now; r.ry = Math.atan2(e.x - r.x, e.z - r.z); shootAt({ x: r.x, z: r.z }, e); }
+      }
+      continue;
+    }
     // 공룡을 탄 사람이 부딪히면 어질어질 멈춘다
     const rammer = online.find(s => s.riding && dist(s, r) < 3.4);
     if (rammer && r.state !== 'stun') {
@@ -487,6 +555,21 @@ function rexChase(s) { rex.state = 'roar'; rex.timer = 1.1; rex.target = s.sid; 
 function rexGoHome() { rex.state = 'return'; rex.target = 0; rex.carrier = 0; }
 
 function tickRex(dt, online) {
+  if (perks().rex) { // 길들인 티라노: 밤에는 캠프로 달려와 적을 물고, 낮에는 둥지에서 잔다
+    const now = Date.now();
+    rex.target = 0; rex.carrier = 0;
+    if (def.on) {
+      const e = nearestEnemy(rex, 400);
+      if (!e) { rex.state = 'chase'; rexMove(W.SHIP.x + 10, W.SHIP.z - 12, 12, dt); return; }
+      if (dist(rex, e) > 5 + W.ENEMIES[e.k].size) { rex.state = 'chase'; rexMove(e.x, e.z, 12, dt); }
+      else {
+        rex.state = 'roar'; rex.ry = Math.atan2(e.x - rex.x, e.z - rex.z);
+        if (now - (rex.biteAt || 0) > 1200) { rex.biteAt = now; broadcast({ t: 'fx', k: 'bite', x: e.x, z: e.z }); hurtEnemy(e, 6); }
+      }
+    } else if (dist(rex, W.NEST) > 1) { rex.state = 'return'; rexMove(W.NEST.x, W.NEST.z, 9, dt); }
+    else { rex.state = 'sleep'; rex.ry = -2.2; }
+    return;
+  }
   rex.timer -= dt;
   switch (rex.state) {
     case 'sleep': if (rex.timer <= 0) { rex.state = 'stir'; rex.timer = 1.3; } break;
@@ -683,7 +766,7 @@ function onAct(s, m) {
       giant.punchAt = now;
       const fx = giant.x + Math.sin(giant.ry) * 6, fz = giant.z + Math.cos(giant.ry) * 6;
       broadcast({ t: 'fx', k: 'punch', x: fx, z: fz });
-      for (const e of def.enemies.filter(q => Math.hypot(q.x - fx, q.z - fz) < 9)) hurtEnemy(e, 5, s);
+      for (const e of def.enemies.filter(q => Math.hypot(q.x - fx, q.z - fz) < (perks().gundam ? 12 : 9))) hurtEnemy(e, perks().gundam ? 14 : 5, s);
       const b = W.BOULDERS.find(q => !daily().boulders.includes(q.id) && Math.hypot(q.x - fx, q.z - fz) < 9);
       if (b) {
         daily().boulders.push(b.id);
@@ -715,7 +798,7 @@ function onAct(s, m) {
 
 function resetAll() {
   Object.assign(world, freshWorld());
-  save.players = {}; save.dinoOwners = {}; save.daily = null; save.builds = []; gifts = []; save.defLevel = 1;
+  save.players = {}; save.dinoOwners = {}; save.daily = null; save.builds = []; gifts = []; save.defLevel = 1; save.perks = {};
   Object.assign(def, { on: false, wave: 0, enemies: [], queue: [] }); def.down.clear();
   plateUntil = 0; rexGoHome(); rex.x = W.NEST.x; rex.z = W.NEST.z;
   Object.assign(giant, { x: W.GIANT_START.x, z: W.GIANT_START.z, pilot: 0, arm: 0 });

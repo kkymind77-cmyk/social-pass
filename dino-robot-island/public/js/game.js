@@ -268,16 +268,17 @@ const me = { sid: 0, x: W.CAMP.x, y: 2, z: W.CAMP.z, vy: 0, ry: Math.PI, moving:
 let world = { rock: W.ROCK_HP, gate: false, core: false, plate: false, c2: false, c3: false };
 let net = { players: [], dinos: [], rogues: [], gifts: [], en: [], def: { on: 0, w: 0, hp: 100, lv: 1, left: 0, dn: [], ez: 0 }, giant: { x: 0, z: 0, r: 0, a: 0, p: 0, m: 0 }, rex: { x: W.NEST.x, z: W.NEST.z, r: -2.2, s: 'sleep', c: 0 } };
 let daily = { day: 0, missions: [], done: false, trophies: 0 };
-let overUntil = 0, hurtFlash = 0, win2Until = 0, win4Until = 0, lastFlap = 0, shopOpen = false, hostMap = false, hostTool = '', punchT = -9, giantStand = 0;
+let bossUntil = 0, shakeUntil = 0, overUntil = 0, hurtFlash = 0, win2Until = 0, win4Until = 0, lastFlap = 0, shopOpen = false, hostMap = false, hostTool = '', punchT = -9, giantStand = 0;
 const playerViews = new Map(); // sid -> { g, robot, tx,ty,tz,tr, data }
 const dinoViews = new Map();
 let camYaw = 0, track = 'dino', winUntil = 0, lastSmash = 0, gateOpenAmt = 0, noBanner = 0, giantAwake = 0;
 
 function playerView(p) {
   let v = playerViews.get(p.i);
-  if (!v || v.name !== p.n || v.color !== p.c || v.hat !== (p.h || 0)) {
+  const armor = (world.pk || []).includes('armor');
+  if (!v || v.name !== p.n || v.color !== p.c || v.hat !== (p.h || 0) || v.armor !== armor) {
     if (v) { scene.remove(v.g); scene.remove(v.robot); }
-    v = { g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0), robot: M.makeRobot(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
+    v = { armor, g: M.makePlayer(W.COLORS[p.c], p.n, p.h || 0, armor), robot: M.makeRobot(W.COLORS[p.c]), name: p.n, color: p.c, hat: p.h || 0, off: 2.5, pos: new THREE.Vector3(p.x, p.y, p.z), r: p.r, moving: false };
     v.g.position.set(p.x, p.y, p.z); v.robot.position.set(p.x, p.y, p.z); v.robot.visible = false;
     v.bar = M.hpBar(1.3); v.bar.position.y = 2.55; v.g.add(v.bar);
     scene.add(v.g, v.robot); playerViews.set(p.i, v);
@@ -360,7 +361,7 @@ function onFx(m) {
       $('#overTxt').innerHTML = `탐험선이 부서졌어…<br><b>${m.lv}단계</b>에서 끝! 막아낸 밤 ${m.lv - 1}번<br>🏆 최고 기록: ${m.best}번<br><small>처음부터 다시 시작해요</small>`;
       if (!HOST) { me.x = W.CAMP.x; me.z = W.CAMP.z; me.y = groundY(me.x, me.z) + 4; me.vy = 0; me.kx = me.kz = 0; }
       break;
-    case 'boom': beep(140, 0.15, 'square'); burst(m.x, y + 1.5, m.z, 0xffa726, m.ek === 4 ? 60 : 16, m.ek === 4 ? 14 : 7); burst(m.x, y + 1.5, m.z, 0x9e9e9e, 8, 5); break;
+    case 'boom': beep(140, 0.15, 'square'); burst(m.x, y + 1.5, m.z, 0xffa726, m.ek >= 4 ? 60 : 16, m.ek >= 4 ? 14 : 7); if (m.ek >= 4) { shakeUntil = performance.now() + 600; toast(`💥 ${W.ENEMIES[m.ek].name}을 쓰러뜨렸다!`); } burst(m.x, y + 1.5, m.z, 0x9e9e9e, 8, 5); break;
     case 'shot': {
       const fy = m.y === null ? y + 1.9 : m.y + 1.4;
       tracer(new THREE.Vector3(m.x, fy, m.z), new THREE.Vector3(m.tx, W.height(m.tx, m.tz) + 1.4, m.tz), m.c ? 0x90caf9 : 0xffee58);
@@ -373,6 +374,25 @@ function onFx(m) {
     case 'bounce': beep(330, 0.1); beep(660, 0.15); break;
     case 'shipHit': beep(90, 0.12, 'square'); burst(m.x + (Math.random() - 0.5) * 4, y + 2, m.z + (Math.random() - 0.5) * 4, 0xff5252, 8, 5); break;
     case 'zap': toast('⚡ 섬지기의 번개!'); beep(1200, 0.3, 'sawtooth'); for (const e of net.en) burst(e.x, W.height(e.x, e.z) + 3, e.z, 0xfff59d, 10, 8); break;
+    case 'perk': {
+      const pk = W.PERKS[m.p];
+      bossUntil = performance.now() + 5500; jingle([523, 659, 784, 1047, 1319, 1568, 2093]);
+      $('#bossName').textContent = m.first ? `🎁 ${pk.icon} ${pk.name}` : '🎁 보스 보상: ⭐ 별 조각';
+      $('#bossTip').textContent = m.first ? pk.text : '이미 받은 보상이라 별 조각을 받았어요'; break;
+    }
+    case 'bite': beep(100, 0.2, 'sawtooth'); burst(m.x, y + 2, m.z, 0xffffff, 10, 6); break;
+    case 'boss':
+      bossUntil = performance.now() + 4500; shakeUntil = performance.now() + 900; beep(70, 1.0, 'sawtooth'); beep(55, 1.2, 'square');
+      $('#bossName').textContent = `⚠️ ${W.ENEMIES[m.ek].name} ⚠️`; $('#bossTip').textContent = W.ENEMIES[m.ek].tip; break;
+    case 'rage': toast(`😡 ${W.ENEMIES[m.ek].name}이 화났다! 더 빨라져!`); beep(90, 0.5, 'sawtooth'); burst(m.x, y + 4, m.z, 0xff1744, 30, 10); shakeUntil = performance.now() + 400; break;
+    case 'summon': toast('👾 대장이 부하를 불렀다!'); beep(300, 0.2, 'square'); burst(m.x, y + 2, m.z, 0xce93d8, 24, 8); break;
+    case 'bomb': tracer(new THREE.Vector3(m.x, y + 6, m.z), new THREE.Vector3(m.tx, W.height(m.tx, m.tz) + 1, m.tz), 0xff5252); beep(120, 0.3, 'square'); burst(m.tx, W.height(m.tx, m.tz) + 1, m.tz, 0xff7043, 30, 10); break;
+    case 'twinDown': toast('👯 쌍둥이 하나가 쓰러졌다! 다시 일어나기 전에 나머지도!'); beep(500, 0.2); break;
+    case 'twinUp': toast('👯 쌍둥이가 다시 일어났다!'); beep(250, 0.3, 'sawtooth'); burst(m.x, y + 2, m.z, 0x1de9b6, 20, 7); break;
+    case 'bossRoar':
+      beep(80, 0.8, 'sawtooth'); beep(60, 1.0, 'square'); shakeUntil = performance.now() + 700; burst(m.x, y + 5, m.z, 0xffffff, 30, 14);
+      if (!HOST && !me.seat && dist(me, m) < 13) { const d = dist(me, m) || 1; me.kx = (me.x - m.x) / d * 22; me.kz = (me.z - m.z) / d * 22; me.vy = 6; me.grounded = false; hurtFlash = performance.now() + 250; toast('🦖 크아앙! 밀려났다!'); }
+      break;
     case 'dusk': toast(m.atk ? '🌇 곧 밤이 돼! 로봇 군단이 몰려올 거야, 준비해!' : '🌇 곧 밤이 돼'); jingle([523, 440, 349]); break;
     case 'hurt': if (mine) { beep(160, 0.15, 'sawtooth'); hurtFlash = performance.now() + 250; } burst(m.x, y + 1.5, m.z, 0xff5252, 6, 4); break;
     case 'waveClear': toast(`✨ ${m.n}번째 물결을 막았다! 강화를 하나 골라`); jingle([659, 784, 1047]); break;
@@ -766,9 +786,13 @@ function updateViews(dt, t) {
     let g = enemyViews.get(e.i);
     if (!g) {
       g = M.makeEnemy(e.k); g.position.set(e.x, W.height(e.x, e.z), e.z); scene.add(g); enemyViews.set(e.i, g);
-      const bar = M.hpBar(e.k === 4 ? 4 : 1.4); bar.position.y = [1.7, 1.9, 2.6, 1.8, 6][e.k] + (e.k === 4 ? 2.4 : 0.7); g.add(bar); g.userData.bar = bar;
+      const big = W.isBoss(e.k), eh = big ? W.ENEMIES[e.k].h : W.ENEMY_H[e.k];
+      const bar = M.hpBar(big ? 4 : 1.4); bar.position.y = eh + (big ? 2.4 : 0.7); g.add(bar); g.userData.bar = bar;
+      if (big) { const nm = M.labelSprite(W.ENEMIES[e.k].name, '#ff8a80'); nm.position.y = eh + 3.3; nm.scale.multiplyScalar(1.6); g.add(nm); }
     }
-    g.userData.bar.userData.set(e.h / (e.m || e.h));
+    g.userData.bar.userData.set(e.h / (e.m || 1));
+    if (g.userData.model) { g.userData.model.rotation.x += ((e.f ? -1.4 : 0) - g.userData.model.rotation.x) * a; g.userData.model.position.y = e.f ? 1 : 0; }
+    if (g.userData.anim && W.isBoss(e.k)) M.pose(g, e.k === 8 ? (e.g ? 'run' : 'walk') : e.g ? 'running' : 'walking');
     g.position.lerp(new THREE.Vector3(e.x, W.height(e.x, e.z) + Math.abs(Math.sin(t * 9 + e.i)) * 0.15, e.z), 1 - Math.exp(-8 * dt));
     g.rotation.y += W.angDiff(e.r, g.rotation.y) * a;
   }
@@ -791,8 +815,8 @@ function updateViews(dt, t) {
     g.rotation.y += W.angDiff(r.r, g.rotation.y) * a;
     g.rotation.z = r.s === 1 ? Math.sin(t * 14) * 0.12 : 0;
     const u = g.userData, blink = Math.sin(t * 8) > 0;
-    M.pose(g, r.s === 2 ? 'wave' : r.s === 1 ? 'no' : 'walking');
-    u.eye.color.setHex(r.s === 2 ? 0x2ed573 : 0xff2d2d); u.eye.emissive.setHex(r.s === 2 ? 0x118833 : 0xaa0000);
+    M.pose(g, r.s === 3 ? (Math.hypot(r.x - g.position.x, r.z - g.position.z) > 0.3 ? 'walking' : 'idle') : r.s === 2 ? 'wave' : r.s === 1 ? 'no' : 'walking');
+    u.eye.color.setHex(r.s >= 2 ? 0x2ed573 : 0xff2d2d); u.eye.emissive.setHex(r.s >= 2 ? 0x118833 : 0xaa0000);
     u.button.emissive.setHex(r.s === 2 ? 0x000000 : blink ? 0xff2222 : 0x551111);
     u.button.color.setHex(r.s === 2 ? 0x555555 : 0xff3b3b);
     u.dizzy.visible = r.s === 1; u.ok.visible = r.s === 2;
@@ -810,7 +834,8 @@ function updateViews(dt, t) {
     u.legL.rotation.x = sw; u.legR.rotation.x = -sw;
     u.jaw.rotation.x = r.s === 'roar' ? 0.5 : running ? 0.2 + Math.sin(t * 9) * 0.15 : asleep ? Math.sin(t * 1.5) * 0.05 + 0.05 : 0;
     u.icons.sleep.visible = r.s === 'sleep'; u.icons.stir.visible = r.s === 'stir'; u.icons.peek.visible = r.s === 'peek';
-    u.icons.angry.visible = r.s === 'roar' || r.s === 'chase';
+    u.icons.angry.visible = !r.f && (r.s === 'roar' || r.s === 'chase');
+    if (r.f) { u.icons.stir.visible = u.icons.peek.visible = false; }
     nestCore.visible = !world.c3 && !r.c;
     nestCore.userData.gem.rotation.y = t * 2;
     const carrier = r.c && playerViews.get(r.c);
@@ -840,6 +865,7 @@ function updateViews(dt, t) {
   giant.userData.eyeMat.emissive.setHex(world.core ? 0x18dcff : 0);
   giant.userData.eyeMat.color.setHex(world.core ? 0x7efff5 : 0x222831);
   // 코어 세 개: 만세. 네 개: 일어서서 출동. 주먹은 오른팔을 앞으로 뻗는다
+  if ((world.pk || []).includes('gundam')) M.upgradeGiant(giant);
   const threeCores = world.core && world.c2 && world.c3, gu = giant.userData, pt = t - punchT;
   if (G.a) M.pose(giant, pt >= 0 && pt < 0.7 ? 'punch' : giantMoving ? 'walking' : 'idle', pt < 0.7 ? 1.6 : 1);
   else if (threeCores) M.pose(giant, 'dance'); else M.pose(giant, 'sitting', 1, true);
@@ -877,6 +903,7 @@ function updateHud(dt, t) {
   $('#meHp').style.width = `${me.hp}%`; $('#meHp').style.background = me.hp > 50 ? '#4caf50' : me.hp > 25 ? '#ffb300' : '#f44336';
   $('#meHpTxt').textContent = `❤️ ${Math.round(W.maxHp(me.up) * me.hp / 100)}  ⚔️${me.up.atk} ⚡${me.up.rate}`;
   $('#over').classList.toggle('hidden', performance.now() > overUntil);
+  $('#bossBanner').classList.toggle('hidden', performance.now() > bossUntil);
   $('#hurt').style.opacity = performance.now() < hurtFlash ? 0.35 : 0;
   const upOpen = me.upPts > 0; $('#upPanel').classList.toggle('hidden', !upOpen);
   if (upOpen) {
@@ -971,6 +998,7 @@ function frame(now) {
   updateParticles(dt);
   updateCamera(dt, t);
   updateEnv(dt, t);
+  if (performance.now() < shakeUntil) { camera.position.x += (Math.random() - 0.5) * 0.5; camera.position.y += (Math.random() - 0.5) * 0.5; }
   renderer.render(scene, camera);
 }
 

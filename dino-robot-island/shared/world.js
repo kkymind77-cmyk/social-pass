@@ -202,8 +202,16 @@ export const ENEMIES = [
   { name: '돌격 로봇', hp: 2, speed: 6, hit: 2, size: 0.8 },
   { name: '방패 로봇', hp: 5, speed: 2.5, hit: 3, size: 1 },
   { name: '폭탄 로봇', hp: 2, speed: 4, hit: 8, size: 0.8 },
-  { name: '대장 로봇', hp: 40, speed: 1.8, hit: 6, size: 2.2 },
+  { name: '대장 로봇', hp: 40, speed: 1.8, hit: 6, size: 2.2, h: 6, tip: '부하를 계속 불러내요. 빨리 쓰러뜨려요!' },
+  { name: '폭격 로봇', hp: 45, speed: 2, hit: 4, size: 2, h: 5.5, tip: '멀리서 폭탄을 던져요. 가까이 붙어서 공격!' },
+  { name: '방패 대장', hp: 55, speed: 1.6, hit: 6, size: 2.2, h: 6, tip: '앞은 무적! 한 명이 시선을 끌고 뒤에서 공격!' },
+  { name: '쌍둥이 로봇', hp: 30, speed: 2.2, hit: 4, size: 1.8, h: 4.6, tip: '둘 다 쓰러뜨려야 해요. 하나만 남으면 다시 일어나요!' },
+  { name: '로봇 티라노', hp: 90, speed: 2, hit: 9, size: 3, h: 8, tip: '돌진과 포효를 조심! 거대 로봇으로 맞서요!' },
 ];
+export const isBoss = k => k >= 4;
+// 단계마다 다른 보스가 나온다 (5단계 뒤에는 처음부터 더 세게 되풀이)
+export const bossFor = level => 4 + ((level - 1) % 5);
+export const ENEMY_H = [1.7, 1.9, 2.6, 1.8];
 // 군단이 나타나는 자리: 탐험선에서 45쯤 떨어진 땅
 export const DEF_SPAWNS = (() => {
   const out = [];
@@ -227,3 +235,13 @@ export const UPGRADES = {
 };
 export const UP_MAX = 5;
 export const maxHp = up => 100 + 25 * ((up && up.hp) || 0);
+
+// 보스를 처음 쓰러뜨리면 받는 특별 보상 (게임 오버가 되어도 남는다)
+export const PERKS = {
+  guards: { boss: 4, icon: '🤖🛡️', name: '로봇 수비대', text: '멈춰 둔 로봇들이 탐험선을 지켜요' },
+  rex: { boss: 5, icon: '🦖💚', name: '티라노 길들이기', text: '티라노가 친구가 되어 함께 싸워요' },
+  gundam: { boss: 6, icon: '🤖✨', name: '거대 로봇 강화', text: '거대 로봇이 멋진 갑옷을 입고 주먹이 세져요' },
+  armor: { boss: 7, icon: '🛡️⚔️', name: '기사 갑옷', text: '갑옷을 입어 덜 다쳐요' },
+  champion: { boss: 8, icon: '👑⭐', name: '섬의 수호자', text: '별 조각 20개를 받아요' },
+};
+export const GUARD_POSTS = [{ x: SHIP.x + 7, z: SHIP.z - 7 }, { x: SHIP.x - 8, z: SHIP.z - 5 }, { x: SHIP.x, z: SHIP.z - 10 }];
