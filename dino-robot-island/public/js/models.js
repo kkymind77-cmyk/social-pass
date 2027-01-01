@@ -22,7 +22,7 @@ async function loadAsset(name) {
     lib[name] = { scene: gltf.scene, clips: gltf.animations };
   } catch (e) { console.warn('모델을 불러오지 못했어요:', name, e); }
 }
-await Promise.all(['Kid', 'Knight', 'Velociraptor', 'Robot', 'Dragon', 'T_Rex', 'Triceratops', 'Stegosaurus', 'Tree2', 'Tree3', 'Tree4', 'Bush1', 'Rock2', 'Rock3', 'Ship', 'Tent', 'Torch', 'Turret', 'TurretBase'].map(loadAsset));
+await Promise.all(['Kid', 'Knight', 'PipJet', 'Velociraptor', 'Robot', 'Dragon', 'T_Rex', 'Triceratops', 'Stegosaurus', 'Tree2', 'Tree3', 'Tree4', 'Bush1', 'Rock2', 'Rock3', 'Ship', 'Tent', 'Torch', 'Turret', 'TurretBase'].map(loadAsset));
 if (lib.Ship) {
   try {
     const tex = await new THREE.TextureLoader().loadAsync('/assets/Ship.png'); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
@@ -140,7 +140,7 @@ function makeHat(i, color) {
   return g;
 }
 
-export const CHARS = [{ icon: '🧒', name: '어린이' }, { icon: '🤖', name: '로봇' }, { icon: '🛡️', name: '기사' }];
+export const CHARS = [{ icon: '🧒', name: '어린이' }, { icon: '🤖', name: '로봇' }, { icon: '🛡️', name: '기사' }, { icon: '🚀', name: '핍젯' }];
 export function makePlayer(color, name, hat = 0, armor = false, ch = 0) {
   if (ch === 1) { // 로봇 탐험가 (갑옷 보상을 받으면 금빛 장갑)
     const r = asset('Robot', { h: 2.2, tint: { Main: color, Grey: armor ? 0xffc940 : 0xb0bec5 } });
@@ -148,6 +148,14 @@ export function makePlayer(color, name, hat = 0, armor = false, ch = 0) {
       const hatG = makeHat(hat, color); hatG.position.y += 0.35; hatG.visible = hat !== 0;
       const label = labelSprite(name); label.position.y = 3.0;
       r.add(hatG, label); r.userData.label = label; r.userData.walkClip = 'running'; return r;
+    }
+  }
+  if (ch === 3) { // 핍젯: 추진기를 단 꼬마 로봇 (포인트 색이 플레이어 색, 갑옷 보상을 받으면 금빛 장갑)
+    const r = asset('PipJet', { h: 2.2, tint: { Accent: color, ...(armor ? { Armor: 0xffc940 } : {}) } });
+    if (r) {
+      const hatG = makeHat(hat, color); hatG.position.y += 0.3; hatG.visible = hat !== 0;
+      const label = labelSprite(name); label.position.y = 3.0;
+      r.add(hatG, label); r.userData.label = label; return r;
     }
   }
   armor = armor || ch === 2;

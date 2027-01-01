@@ -636,7 +636,7 @@ function onHello(s, m) {
   const prof = save.players[pid] = { ...freshProfile(), ...save.players[pid] };
   prof.name = String(m.name || '').trim().slice(0, 8) || '탐험가';
   prof.color = Math.max(0, Math.min(W.COLORS.length - 1, num(m.color) | 0));
-  prof.ch = Math.max(0, Math.min(2, num(m.ch) | 0)); // 0 어린이, 1 로봇, 2 기사
+  prof.ch = Math.max(0, Math.min(3, num(m.ch) | 0)); // 0 어린이, 1 로봇, 2 기사, 3 핍젯
   s.pid = pid; s.prof = prof; s.sid = nextSid++;
   const a = Math.random() * Math.PI * 2;
   s.x = W.CAMP.x + Math.cos(a) * 3; s.z = W.CAMP.z + Math.sin(a) * 3; s.y = W.height(s.x, s.z); s.ry = Math.PI;
